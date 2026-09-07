@@ -11,6 +11,15 @@ import { Provider } from 'react-redux';
 import store from './store.ts';
 import { getTelegramLaunchData } from './hooks/useTelegram.ts';
 
+const syncVisualViewport = () => {
+  const offsetTop = window.visualViewport?.offsetTop ?? 0;
+  document.documentElement.style.setProperty('--visual-viewport-offset-top', `${Math.max(0, offsetTop)}px`);
+};
+
+syncVisualViewport();
+window.visualViewport?.addEventListener('resize', syncVisualViewport);
+window.visualViewport?.addEventListener('scroll', syncVisualViewport);
+
 const initializeTelegramSDK = async () => {
   if (!getTelegramLaunchData().TMA) return;
 

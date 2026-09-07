@@ -4,7 +4,10 @@
   /* Auth Gate */
 
 .auth-gate-page {
-  @apply flex flex-col gap-4 p-6 text-center items-center justify-center h-screen;
+  @apply flex flex-col gap-4 p-6 text-center items-center justify-center min-h-screen;
+  min-height: 100dvh;
+  padding-top: calc(1.5rem + max(env(safe-area-inset-top, 0px), var(--visual-viewport-offset-top, 0px)));
+  padding-bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px));
   background-color: var(--color-bg-primary);
   color: var(--color-text-regular);
 }
@@ -444,9 +447,20 @@ input[type="number"] {
 }
 
 .layout-header-web {
+  top: var(--visual-viewport-offset-top, 0px);
   padding-top: calc(1rem + env(safe-area-inset-top, 0px));
   padding-left: calc(1rem + env(safe-area-inset-left, 0px));
   padding-right: calc(1rem + env(safe-area-inset-right, 0px));
+}
+
+.layout-header-web::before {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  left: 0;
+  height: var(--visual-viewport-offset-top, 0px);
+  background-color: var(--color-header);
 }
 
 .layout-footer {
