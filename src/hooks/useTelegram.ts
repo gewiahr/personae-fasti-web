@@ -1,14 +1,32 @@
-import { miniApp, retrieveRawInitData, parseInitDataQuery } from "@tma.js/sdk-react";
+import { retrieveRawInitData, parseInitDataQuery } from "@tma.js/sdk-react";
 import { config } from "../utils/config";
 
-const useTelegram = () => {
-  const TMA = miniApp.ready.isAvailable();
-  
-  const initDataRaw = TMA ? retrieveRawInitData() : config.tgRawData; //"";
-  const initData = TMA ? parseInitDataQuery(String(initDataRaw)) : null;
-  const user = TMA ? initData?.user : null;
+export const getTelegramLaunchData = () => {
+  try {
+    const initDataRaw = retrieveRawInitData();
 
- return { TMA, initDataRaw, initData, user };
+    if (initDataRaw) {
+      const initData = parseInitDataQuery(initDataRaw);
+
+      return {
+        TMA: true,
+        initDataRaw,
+        initData,
+        user: initData.user,
+      };
+    }
+  } catch {
+    // Telegram's regular in-app browser is not a Mini App session.
+  }
+
+  return {
+    TMA: false,
+    initDataRaw: config.tgRawData ?? '',
+    initData: null,
+    user: null,
+  };
 };
+
+const useTelegram = () => getTelegramLaunchData();
 
 export default useTelegram;

@@ -1,5 +1,5 @@
-import { miniApp } from '@tma.js/sdk-react';
 import React, { createContext, useContext, useState } from 'react';
+import useTelegram from '@/hooks/useTelegram';
 
 type NotificationType = 'success' | 'error' | 'warning' | 'info';
 
@@ -39,7 +39,7 @@ export const NotificationProvider: React.FC<{children: React.ReactNode}> = ({ ch
     setNotifications(prev => prev.filter(notification => notification.id !== id));
   };
 
-  const TMA = miniApp.ready.isAvailable();
+  const { TMA } = useTelegram();
 
   return (
     <NotificationContext.Provider value={{ notifications, addNotification, removeNotification, TMA }}>

@@ -1,4 +1,3 @@
-import { miniApp } from "@tma.js/sdk-react";
 import { BurgerMenu } from "../components/lib/BurgerMenu/BurgerMenu";
 import { resetCurrentGame, selectCurrentGameInfo } from "../reducers/CurrentGameSlice";
 import { resetPlayer, selectPlayerUsername } from "../reducers/PlayerSlice";
@@ -8,6 +7,7 @@ import HeaderWeb from "./HeaderWeb";
 import MenuButton from "./MenuButton";
 import { burgerMenuItems } from "../assets/BurgerMenuContent";
 import type { BurgerMenuItemCallable } from "../components/lib/BurgerMenu/BurgerMenuItems";
+import useTelegram from "../hooks/useTelegram";
 
 type HeaderProps = {
   isMenuOpen: boolean;
@@ -21,7 +21,7 @@ const Header: React.FC<HeaderProps> = ({ isMenuOpen, switchMenuOpen, closeMenu }
   const username = useAppSelector(selectPlayerUsername);
   const currentGame = useAppSelector(selectCurrentGameInfo);
 
-  const TMA = miniApp.ready.isAvailable();
+  const { TMA } = useTelegram();
 
   const logout = async () => {
     dispatch(resetPlayer());

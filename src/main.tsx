@@ -9,8 +9,11 @@ import App from './App.tsx'
 import { init, miniApp, swipeBehavior, viewport } from '@tma.js/sdk-react';
 import { Provider } from 'react-redux';
 import store from './store.ts';
+import { getTelegramLaunchData } from './hooks/useTelegram.ts';
 
 const initializeTelegramSDK = async () => {
+  if (!getTelegramLaunchData().TMA) return;
+
   try {
     await init();
 
