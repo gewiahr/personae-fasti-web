@@ -1,9 +1,23 @@
 :root {
   --font-stetica: 'Stetica', system-ui, sans-serif;
   --font-mono: ui-monospace, monospace;
+  color-scheme: dark;
+  background-color: #101828;
 }
 
 @layer base {
+
+  html,
+  body,
+  #root {
+    min-height: 100%;
+    background-color: var(--color-bg-primary, #101828);
+  }
+
+  html,
+  body {
+    overscroll-behavior-y: none;
+  }
 
   html,
   :host {
