@@ -14,6 +14,14 @@ const Footer = () => {
   return (
     <footer className="layout-footer">
       <a href='https://github.com/gewiahr'>{`© ${new Date().getFullYear()} gewiahr (Tomasz Mozhny)`}</a>
+      <a
+        className='ref-text'
+        href='https://storyshard.ru/privacy/'
+        target='_blank'
+        rel='noreferrer'
+      >
+        Конфиденциальность
+      </a>
       <div className='flex gap-4'>
         {/* <LuListTree title="Обновления" className='cursor-pointer hover:text-(--color-text-accent)' size={24} onClick={() => setUpdatesModal(true)} /> */}
         <LuClipboardPen title="Обратная связь" className='cursor-pointer hover:text-(--color-text-accent)' size={24} onClick={() => setFeedbackModal(true)} />
