@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { FiLink } from 'react-icons/fi';
 import { useNotifications } from '@/context/NotificationContext';
+import { loadCurrentGameImageQuota } from '@/reducers/CurrentGameSlice';
 import { selectAuthorization } from '@/reducers/PlayerSlice';
-import { useAppSelector } from '@/store';
+import { useAppDispatch, useAppSelector } from '@/store';
 import type { EntityImage, EntityImageList } from '@/types/image';
 import { api } from '@/utils/api';
 import { InputField } from './Inputs/InputField';
@@ -48,6 +49,7 @@ const validateImageURL = (value: string) => {
 };
 
 export const ImageUpload = ({ entityType, entityExt }: ImageUploadProps) => {
+  const dispatch = useAppDispatch();
   const auth = useAppSelector(selectAuthorization);
   const { addNotification } = useNotifications();
   const [images, setImages] = useState<EntityImage[]>([]);
@@ -123,6 +125,11 @@ export const ImageUpload = ({ entityType, entityExt }: ImageUploadProps) => {
     }
     await loadImages();
     addNotification('Изображение удалено', 'success');
+    try {
+      await dispatch(loadCurrentGameImageQuota({ auth })).unwrap();
+    } catch {
+      addNotification('Не удалось обновить квоту хранилища', 'error');
+    }
   };
 
   const normalizedURL = url.trim();
