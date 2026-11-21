@@ -75,6 +75,7 @@ export const changeCurrentGame = createAsyncThunk(
       const { data, error } = await api.put<GameFull>(`/player/currentGame/${params.gameExt}`, params.auth, null);
       if (error) throw error
       appThunk.dispatch(setCurrentGame(data || null));
+      appThunk.dispatch(setCurrentGamePlayers(data?.players ?? []));
       appThunk.dispatch(setCurrentGameImageQuota(null));
       appThunk.dispatch(loadCurrentGameImageQuota({ auth: params.auth }));
     } catch (e) {
