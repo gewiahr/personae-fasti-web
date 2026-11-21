@@ -1,7 +1,7 @@
-import { selectAuthorization } from "@/reducers/PlayerSlice";
+import { selectAuthorization, selectPlayerExt } from "@/reducers/PlayerSlice";
 import { useAppSelector } from "@/store";
 import type { ApiError } from "@/types/api";
-import type { CharBrief, EntityMetaDataTypeMap } from "@/types/entities";
+import type { EntityMetaDataTypeMap } from "@/types/entities";
 import { api } from "@/utils/api";
 import LinkButton from "@lib/LinkButton";
 import LoadingLabel from "@lib/LoadingLabel";
@@ -22,6 +22,7 @@ const EntityList = () => {
   const [loading, setLoading] = useState<boolean>(true);
 
   const auth = useAppSelector(selectAuthorization);
+  const playerExt = useAppSelector(selectPlayerExt);
   const players = useAppSelector(selectCurrentGamePlayers);
 
   useEffect(() => {
@@ -55,14 +56,19 @@ const EntityList = () => {
       </div>
 
       {entities && entities.length > 0 ? <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {entities.map((entity) => (
-          <EntityCard
-            key={entity.ext}
-            entity={entity}
-            metaData={metaData}
-            labelText={entityType === 'chars' ? players.find(p => p.ext === (entity as CharBrief).playerExt)?.username || "" : undefined} // TODO: make accented
-          />
-        ))}
+        {entities.map((entity) => {
+          const ownerExt = entityType === 'chars' && 'playerExt' in entity ? entity.playerExt : undefined;
+
+          return (
+            <EntityCard
+              key={entity.ext}
+              entity={entity}
+              metaData={metaData}
+              labelText={ownerExt ? players.find(player => player.ext === ownerExt)?.username : undefined}
+              accented={Boolean(ownerExt) && ownerExt === playerExt}
+            />
+          );
+        })}
       </div> :
       loading ? <LoadingLabel /> :
       <div className='mt-8 text-center text-xl italic'>

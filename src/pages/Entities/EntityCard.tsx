@@ -6,9 +6,10 @@ type EntityCardProps = {
   entity: EntityBrief;
   metaData: EntityMetaData;
   labelText?: string;
+  accented?: boolean;
 };
 
-const EntityCard = ({ entity, metaData, labelText }: EntityCardProps) => {
+const EntityCard = ({ entity, metaData, labelText, accented = false }: EntityCardProps) => {
 
   const truncateDescription = (text: string, maxLength: number = 100) => {
     if (text.length <= maxLength) return text;
@@ -53,7 +54,7 @@ const EntityCard = ({ entity, metaData, labelText }: EntityCardProps) => {
                     name='hidden'
                   />
                 </div>}
-                {labelText && <span className="card-label-container card-label-container-dimmed">
+                {labelText && <span className={`card-label-container ${accented ? 'card-label-container-accented' : 'card-label-container-dimmed'}`}>
                   {labelText}
                 </span>}
               </div>
