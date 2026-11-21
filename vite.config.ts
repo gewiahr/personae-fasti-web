@@ -1,12 +1,30 @@
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv, type ProxyOptions } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import mkcert from 'vite-plugin-mkcert'
 import { VitePWA } from 'vite-plugin-pwa'
 import path from 'path'
 
+function devImageProxy(mode: string): Record<string, ProxyOptions> {
+  const env = loadEnv(mode, process.cwd(), 'DEV_IMAGE_WEB_')
+  const target = env.DEV_IMAGE_WEB_ORIGIN
+  const host = env.DEV_IMAGE_WEB_HOST
+  if (!target || !host) return {}
+
+  return {
+    '/dev-images/img/': {
+      target,
+      headers: { host },
+      rewrite: (url) => url.slice('/dev-images'.length),
+    },
+  }
+}
+
 // https://vite.dev/config/
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
+  server: {
+    proxy: devImageProxy(mode),
+  },
   plugins: [
     react({
       babel: {
@@ -80,4 +98,4 @@ export default defineConfig({
       // '@hooks': path.resolve(__dirname, './src/hooks'),
     },
   },
-})
+}))
