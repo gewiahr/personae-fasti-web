@@ -1,12 +1,13 @@
 import { lazy, Suspense, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAppDispatch, useAppSelector } from '@/store';
-import { resetPlayer, selectAuthorization, selectPlayerGames } from '@/reducers/PlayerSlice';
-import { changeCurrentGame, resetCurrentGame } from '@/reducers/CurrentGameSlice';
+import { selectAuthorization, selectPlayerGames } from '@/reducers/PlayerSlice';
+import { changeCurrentGame } from '@/reducers/CurrentGameSlice';
 import { LoadingPage } from '@/pages/LoadingPage';
 import GameInvitesBlock from '@/components/GameInvitesBlock';
 import { SelectInput } from '@lib/Inputs/SelectInput';
 import SubmitButton from '@lib/SubmitButton';
+import { useLogout } from '@/hooks/useLogout';
 
 const GameCreateEditPage = lazy(() => import('@/pages/Games/GameCreateEditPage'));
 
@@ -14,6 +15,7 @@ const AuthGateNoGame = () => {
   const dispatch = useAppDispatch();
   const games = useAppSelector(selectPlayerGames);
   const auth = useAppSelector(selectAuthorization);
+  const { logout, loggingOut } = useLogout();
   const [creating, setCreating] = useState(false);
   const [selectedGameExt, setSelectedGameExt] = useState('');
   const selectedGame = games.find((game) => game.ext === selectedGameExt);
@@ -21,13 +23,6 @@ const AuthGateNoGame = () => {
   const enterGame = () => {
     if (!selectedGame) return;
     dispatch(changeCurrentGame({ auth, gameExt: selectedGame.ext }));
-  };
-
-  const logout = () => {
-    localStorage.removeItem('auth');
-    dispatch(resetPlayer());
-    dispatch(resetCurrentGame());
-    window.location.href = '/';
   };
 
   if (creating) {
@@ -64,7 +59,7 @@ const AuthGateNoGame = () => {
         <GameInvitesBlock />
         <SubmitButton onClick={() => setCreating(true)}>Создать игру</SubmitButton>
         <Link to="/notes">Личные заметки</Link>
-        <SubmitButton danger onClick={logout}>Сменить аккаунт</SubmitButton>
+        <SubmitButton danger onClick={logout} disabled={loggingOut}>Сменить аккаунт</SubmitButton>
       </div>
     </div>
   );

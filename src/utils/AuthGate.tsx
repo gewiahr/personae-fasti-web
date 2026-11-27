@@ -1,14 +1,16 @@
-import { Fragment, useEffect, type ReactNode } from 'react';
+import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
 import SubmitButton from '@lib/SubmitButton';
 import useTelegram from '../hooks/useTelegram';
 import AuthGateNoGame from './AuthGateNoGame';
 import { useAppDispatch, useAppSelector } from '../store';
-import { loadPlayerGames, loginTG, loginToken, selectAuthorization, selectPlayerExt, selectPlayerGamesStatus, selectPlayerLoading, setPlayerLoading } from '../reducers/PlayerSlice';
+import { loadPlayerGames, loginTG, loginToken, resetPlayer, selectAuthorization, selectPlayerExt, selectPlayerGamesStatus, selectPlayerLoading, setPlayerLoading } from '../reducers/PlayerSlice';
 import { changeCurrentGame, resetCurrentGame, selectCurrentGame } from '../reducers/CurrentGameSlice';
 import LoadingLabel from '../components/lib/LoadingLabel';
 import LoginComponent from './LoginComponent';
 import useOnlineStatus from '../hooks/useOnlineStatus';
+import { AUTHORIZATION_ERROR } from './api';
+import { isSessionChange } from './sessionAuth';
 
 export const AuthGate = ({ children }: { children: ReactNode }) => {
   const { TMA, initDataRaw } = useTelegram();
@@ -23,6 +25,17 @@ export const AuthGate = ({ children }: { children: ReactNode }) => {
   const isAuthenticated = !!playerExt;
   const playerIsLoading = useAppSelector(selectPlayerLoading);
   const isOnline = useOnlineStatus();
+  const [authError, setAuthError] = useState('');
+
+  useEffect(() => {
+    const handleStorage = (event: StorageEvent) => {
+      if (!isSessionChange(event)) return;
+      dispatch(resetCurrentGame());
+      dispatch(resetPlayer());
+    };
+    window.addEventListener('storage', handleStorage);
+    return () => window.removeEventListener('storage', handleStorage);
+  }, [dispatch]);
 
   useEffect(() => {
     if (!isOnline || isAuthenticated) return;
@@ -30,7 +43,11 @@ export const AuthGate = ({ children }: { children: ReactNode }) => {
     if (TMA) {
       dispatch(loginTG({ rawData: initDataRaw })).unwrap().catch(() => undefined);
     } else if (auth) {
-      dispatch(loginToken({ token: auth })).unwrap().catch(() => undefined);
+      dispatch(loginToken({ token: auth })).unwrap().catch((error: unknown) => {
+        if (error && typeof error === 'object' && 'message' in error && error.message === AUTHORIZATION_ERROR) {
+          setAuthError(AUTHORIZATION_ERROR);
+        }
+      });
     } else {
       dispatch(setPlayerLoading(false));
     }
@@ -57,7 +74,7 @@ export const AuthGate = ({ children }: { children: ReactNode }) => {
   );
 
   if (!isAuthenticated) return (
-    <LoginComponent />
+    <LoginComponent authError={authError} />
   );
 
   if (pathname === '/notes' || pathname === '/notes/') return <>{children}</>;

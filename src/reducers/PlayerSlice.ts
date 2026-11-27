@@ -6,6 +6,7 @@ import type { AppDispatch, RootState } from '@/store';
 import { api } from '@/utils/api';
 import { changeCurrentGame, resetCurrentGame } from './CurrentGameSlice';
 import { readGameSelection, saveGameSelection } from '@/utils/gameApi';
+import { currentSessionMatches, initialAuthorization, saveNewSession, withSessionLock } from '@/utils/sessionAuth';
 
 type UITheme = {
   color: 'blue' | 'mint' | 'olive' | 'tomato' | 'purple';
@@ -30,7 +31,7 @@ const initialState: PlayerData = {
   username: '',
   settings: null,
   loading: true,
-  token: window.localStorage.getItem('auth') || '',
+  token: initialAuthorization(),
   games: [],
   gamesStatus: 'idle',
   gamesRequestId: null,
@@ -46,8 +47,13 @@ export const loginToken = createAsyncThunk(
   async (params: { token: string }, appThunk) => {
     try {
       const { data, error } = await api.get<LoginInfo>(`/login`, params.token);
-      if (error) throw error;
-      if (data) {
+      if (error) {
+        if (error.status === 401 && (appThunk.getState() as RootState).player.token === params.token) {
+          appThunk.dispatch(setAuthorizationToken(''));
+        }
+        throw error;
+      }
+      if (data && currentSessionMatches() && (appThunk.getState() as RootState).player.token === params.token) {
         appThunk.dispatch(resetCurrentGame());
         appThunk.dispatch(setPlayerInfo(data.player));
         appThunk.dispatch(setAuthorizationToken(data.authorization));
@@ -63,15 +69,17 @@ export const loginWeb = createAsyncThunk(
   'loginWeb',
   async (params: { username: string, password: string }, appThunk) => {
     try {
-      const { data, error } = await api.post<LoginInfo>(`/login`, "", { username: params.username, loginData: params.password, loginSource: "Web" });
-
-      if (error) throw error;
-      if (data) {
-        appThunk.dispatch(resetCurrentGame());
-        appThunk.dispatch(setPlayerInfo(data.player));
-        appThunk.dispatch(setAuthorizationToken(data.authorization));
-        window.localStorage.setItem('auth', data.authorization);
-      }
+      await withSessionLock(async () => {
+        const { data, error } = await api.post<LoginInfo>(`/login`, "", { username: params.username, loginData: params.password, loginSource: "Web" });
+        if (error) throw error;
+        if (!data?.sessionExt) throw new Error('Не удалось создать сеанс');
+        if (data?.sessionExt) {
+          saveNewSession(data.authorization, data.sessionExt);
+          appThunk.dispatch(resetCurrentGame());
+          appThunk.dispatch(setPlayerInfo(data.player));
+          appThunk.dispatch(setAuthorizationToken(data.authorization));
+        }
+      });
     } finally {
       appThunk.dispatch(setPlayerLoading(false));
     }
@@ -100,14 +108,17 @@ export const signup = createAsyncThunk(
   'signup',
   async (params: { username: string, password: string, email: string }, appThunk) => {
     try {
-      const { data, error } = await api.post<LoginInfo>("/signup", "", params);
-      if (error) throw error;
-      if (data) {
-        appThunk.dispatch(resetCurrentGame());
-        appThunk.dispatch(setPlayerInfo(data.player));
-        appThunk.dispatch(setAuthorizationToken(data.authorization));
-        window.localStorage.setItem('auth', data.authorization);
-      }
+      await withSessionLock(async () => {
+        const { data, error } = await api.post<LoginInfo>("/signup", "", params);
+        if (error) throw error;
+        if (!data?.sessionExt) throw new Error('Не удалось создать сеанс');
+        if (data?.sessionExt) {
+          saveNewSession(data.authorization, data.sessionExt);
+          appThunk.dispatch(resetCurrentGame());
+          appThunk.dispatch(setPlayerInfo(data.player));
+          appThunk.dispatch(setAuthorizationToken(data.authorization));
+        }
+      });
     } finally {
       appThunk.dispatch(setPlayerLoading(false));
     }

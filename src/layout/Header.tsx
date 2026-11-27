@@ -1,13 +1,14 @@
 import { BurgerMenu } from "../components/lib/BurgerMenu/BurgerMenu";
-import { resetCurrentGame, selectCurrentGameInfo } from "../reducers/CurrentGameSlice";
-import { resetPlayer, selectPlayerUsername } from "../reducers/PlayerSlice";
-import { useAppDispatch, useAppSelector } from "../store";
+import { selectCurrentGameInfo } from "../reducers/CurrentGameSlice";
+import { selectPlayerUsername } from "../reducers/PlayerSlice";
+import { useAppSelector } from "../store";
 import HeaderTMA from "./HeaderTMA";
 import HeaderWeb from "./HeaderWeb";
 import MenuButton from "./MenuButton";
 import { burgerMenuItems } from "../assets/BurgerMenuContent";
 import type { BurgerMenuItemCallable } from "../components/lib/BurgerMenu/BurgerMenuItems";
 import useTelegram from "../hooks/useTelegram";
+import { useLogout } from "../hooks/useLogout";
 
 type HeaderProps = {
   isMenuOpen: boolean;
@@ -16,20 +17,11 @@ type HeaderProps = {
 };
 
 const Header: React.FC<HeaderProps> = ({ isMenuOpen, switchMenuOpen, closeMenu }) => {
-  const dispatch = useAppDispatch();
-  //const auth = useAppSelector(selectAuthorization);
   const username = useAppSelector(selectPlayerUsername);
   const currentGame = useAppSelector(selectCurrentGameInfo);
+  const { logout } = useLogout();
 
   const { TMA } = useTelegram();
-
-  const logout = async () => {
-    dispatch(resetPlayer());
-    dispatch(resetCurrentGame());
-
-    localStorage.removeItem('auth');
-    window.location.href = '/';
-  }
 
   return (<header className={`layout-header ${TMA ? '' : 'layout-header-web'}`}>
     {TMA ?

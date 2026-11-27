@@ -3,6 +3,7 @@
 
 export type LoginInfo = {
   authorization: string;
+  sessionExt?: string;
   player: PlayerFull;
 };
 

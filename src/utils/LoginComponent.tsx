@@ -6,7 +6,7 @@ import { loginWeb, selectAuthorization, signup } from "../reducers/PlayerSlice";
 import { api } from "./api";
 import { errorMessage } from "./errorMessage";
 
-const LoginComponent = () => {
+const LoginComponent = ({ authError = '' }: { authError?: string }) => {
   const [login, setLogin] = useState<string>('');
   const [error, setError] = useState<string>('');
 
@@ -108,6 +108,8 @@ const LoginComponent = () => {
       <p className="italic pb-4">
         Введи логин чтобы войти или зарегистрироваться
       </p>
+
+      {authError && <p className="text-(--color-text-danger)">{authError}</p>}
 
       <div className='flex flex-col gap-4 min-w-85 w-[25%]'>
 
