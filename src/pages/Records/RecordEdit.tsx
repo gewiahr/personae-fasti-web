@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useNotifications } from '@/context/NotificationContext';
-import { selectCurrentGameQuests, loadCurrentGameQuests, editRecord, deleteRecord } from '@/reducers/CurrentGameSlice';
+import { selectCurrentGameQuests, editRecord, deleteRecord } from '@/reducers/CurrentGameSlice';
 import { selectAuthorization, selectPlayerExt } from '@/reducers/PlayerSlice';
+import { captureGameRequestScope } from '@/utils/gameApi';
 import { useAppDispatch, useAppSelector } from '@/store';
 import type { GameBrief } from '@/types/game';
 import type { SuggestionEntityRender } from '@/types/suggestion';
@@ -38,10 +39,6 @@ export const RecordEdit = ({
   const notUpdated = record.created === record.updated
 
   useEffect(() => {
-    dispatch(loadCurrentGameQuests({ auth }))
-  }, [auth, dispatch]);
-
-  useEffect(() => {
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onClose();
     };
@@ -56,17 +53,21 @@ export const RecordEdit = ({
 
   const handleSave = () => {
     if (!editedRecord) return;
+    const isCurrent = captureGameRequestScope();
 
     dispatch(editRecord({
       auth,
+      gameExt: currentGame.ext,
       record: { ...editedRecord, hidden: postHidden }
     }))
       .unwrap()
       .then(() => {
+        if (!isCurrent()) return;
         onClose();
         addNotification('Запись сохранена', 'success');
       })
       .catch((error: unknown) => {
+        if (!isCurrent()) return;
         const message = error && typeof error === 'object' && 'message' in error
           ? String(error.message)
           : 'Ошибка при сохранении';
@@ -76,17 +77,21 @@ export const RecordEdit = ({
 
   const handleDelete = () => {
     if (!editedRecord) return;
+    const isCurrent = captureGameRequestScope();
 
     dispatch(deleteRecord({
       auth,
+      gameExt: currentGame.ext,
       recordExt: record.ext
     }))
       .unwrap()
       .then(() => {
+        if (!isCurrent()) return;
         onClose();
         addNotification('Запись удалена', 'info');
       })
       .catch((error: unknown) => {
+        if (!isCurrent()) return;
         const message = error && typeof error === 'object' && 'message' in error
           ? String(error.message)
           : 'Ошибка при удалении';

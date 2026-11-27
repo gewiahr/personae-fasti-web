@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { useState } from "react";
 import { entityToMetaData, getEntityMetaData, type EntityType } from "@/types/entities";
 
@@ -13,15 +14,15 @@ const MentionLink: React.FC<MentionLinkProps> = ({ ext, type, mentionText }) => 
   const [isHovered, setIsHovered] = useState(false);
 
   return (
-    <a
-      href={`/${entityToMetaData[type].metaData}/${ext}`}
+    <Link
+      to={`/${entityToMetaData[type].metaData}/${encodeURIComponent(ext)}`}
       className={`${getEntityMetaData(type)?.MentionColor.TextClass ?? ""} text-sans mention-link hover:underline`}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
       data-hovered={isHovered || undefined}
     >
       {mentionText}
-    </a>
+    </Link>
   );
 };
 

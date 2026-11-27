@@ -3,6 +3,7 @@ import { MarkdownInput } from "../components/lib/Inputs/MarkdownInput";
 import SubmitButton from "../components/lib/SubmitButton";
 import { api } from "../utils/api";
 import { selectAuthorization } from "../reducers/PlayerSlice";
+import { selectCurrentGameInfo } from '@/reducers/CurrentGameSlice';
 import { useAppSelector } from "../store";
 import { useNotifications } from "../context/NotificationContext";
 
@@ -12,11 +13,12 @@ type FeedbackContent = {
 
 const FeedbackContent: React.FC<FeedbackContent> = ({ closeContent }) => {
   const auth = useAppSelector(selectAuthorization);
+  const game = useAppSelector(selectCurrentGameInfo);
   const [feedbackText, setFeedbackText] = useState<string>('');
   const { addNotification } = useNotifications();
 
   const sendFeedback = async () => {
-    const {error} = await api.post('/feedback', auth, { feedbackText });
+    const {error} = await api.post('/feedback', auth, { feedbackText, gameExt: game?.ext });
     if (error) { 
       addNotification(error.message, 'error');
       return

@@ -1,12 +1,14 @@
+import GameResourcePrompt from "@/components/GameResourcePrompt";
 import Icon from "@/components/icons/Icon";
 import { useNotifications } from "@/context/NotificationContext";
 import { useApi } from "@/hooks/useApi";
-import { selectCurrentGameSuggestions } from "@/reducers/CurrentGameSlice";
+import { loadCurrentGameQuests, selectCurrentGameSuggestions, selectSelectedGameExt } from "@/reducers/CurrentGameSlice";
 import { selectAuthorization } from "@/reducers/PlayerSlice";
-import { useAppSelector } from "@/store";
+import { useAppDispatch, useAppSelector } from "@/store";
 import { type Quest, type QuestTask, type QuestPageData, NewQuestTask } from "@/types/quest";
 import { convertSuggestionDataToRender } from "@/types/suggestion";
 import { api } from "@/utils/api";
+import { captureGameRequestScope, gamePath } from "@/utils/gameApi";
 import ConfirmButton from "@lib/ConfirmButton";
 import Divider from "@lib/Divider";
 import { InputField } from "@lib/Inputs/InputField";
@@ -22,14 +24,18 @@ const QuestEditPage = () => {
   const { ext } = useParams();
   const newQuest = !ext;
   const navigate = useNavigate();
+  const dispatch = useAppDispatch();
 
   const auth = useAppSelector(selectAuthorization);
+  const gameExt = useAppSelector(selectSelectedGameExt);
   const suggestions = useAppSelector(selectCurrentGameSuggestions);
 
   const [quest, setQuest] = useState<Quest | null>(newQuest ? {} as Quest : null);
   const [tasks, setTasks] = useState<QuestTask[]>([]);
 
-  const { data: questData, loading, error } = useApi.get<QuestPageData>(`/quest/${ext}`, auth, [], newQuest);
+  const endpoint = gamePath(gameExt, ext ? `/quest/${encodeURIComponent(ext)}` : '/quest');
+  const { data: questData, loading, error, refetch } = useApi.get<QuestPageData>(endpoint, auth, [gameExt, ext], newQuest);
+  const errorPage = <p>Данные недоступны</p>;
 
   const { addNotification } = useNotifications();
 
@@ -70,41 +76,33 @@ const QuestEditPage = () => {
   const saveEdited = async (editedQuest: Quest | null, editedTasks: QuestTask[]) => {
     if (!quest || !suggestions) return;
 
-    const endpoint = '/quest';
     const method = newQuest ? api.post : api.put;
+    const isCurrentGameRequest = captureGameRequestScope();
     const { data, error } = await method<QuestPageData>(endpoint, auth, { quest: editedQuest, tasks: editedTasks });
+    if (!isCurrentGameRequest()) return;
 
     if (error) {
       addNotification(`Ошибка: ${error.message}`, 'error');
-    } else if (!error) {
+    } else {
+      void dispatch(loadCurrentGameQuests({ auth, gameExt }));
       navigate(data?.quest.ext ? `/quests/${data.quest.ext}` : '/quests');
     };
   };
 
   const handleResetQuest = async () => {
-    if (quest == null) return
+    if (!quest || !ext) return;
 
-    const { error, status } = await api.patch(`/quest/${ext}/reset`, auth, null);
+    const isCurrentGameRequest = captureGameRequestScope();
+    const { error, status } = await api.patch(`${endpoint}/reset`, auth, null);
+    if (!isCurrentGameRequest()) return;
     if (status === 200) {
       addNotification("Выполнение квеста отменено", 'success');
-      navigate(0);
+      refetch();
+      void dispatch(loadCurrentGameQuests({ auth, gameExt }));
     } else {
       const errorMessage = error ? `Ошибка: ${error.message}` : `Неизвестная ошибка (код ${status})`
       addNotification(errorMessage, 'error');
     }
-  };
-
-  const deleteQuest = async () => {
-    if (!quest) return;
-
-    const { error } = await api.delete(`/quests/${quest.ext}`, auth);
-
-    if (error) {
-      addNotification(error.message, 'error');
-    } else {
-      addNotification("Квест удалён", 'info');
-      navigate('/quests');
-    };
   };
 
   return (
@@ -112,7 +110,9 @@ const QuestEditPage = () => {
       {loading ? (
         <LoadingLabel />
       ) : !newQuest && (error || !quest) ? (
-        <p>Данные недоступны</p>
+        ext && error?.status === 404 ? (
+          <GameResourcePrompt type='quest' ext={ext}>{errorPage}</GameResourcePrompt>
+        ) : errorPage
       ) : (<div className='flex flex-col gap-4'>
         <InputField
           label='Название'
@@ -176,27 +176,9 @@ const QuestEditPage = () => {
 
         <Divider className='my-2' />
 
-        {quest?.ext ? <div className='flex justify-between items-center'>
-          <SubmitButton
-            onClick={deleteQuest}
-            className='w-[30%]'
-            danger
-          >
-            {"Удалить"}
-          </SubmitButton>
-
-          <SubmitButton
-            onClick={() => saveEdited(quest, tasks)}
-            className='w-[65%]'
-          >
-            {"Сохранить"}
-          </SubmitButton>
-        </div> :
-          <SubmitButton
-            onClick={() => saveEdited(quest, tasks)}
-          >
-            {"Сохранить"}
-          </SubmitButton>}
+        <SubmitButton onClick={() => saveEdited(quest, tasks)}>
+          {"Сохранить"}
+        </SubmitButton>
       </div>)}
     </div>
   );

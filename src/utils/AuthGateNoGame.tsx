@@ -1,57 +1,69 @@
-import React, { useState } from 'react'
-import { useAppDispatch } from '../store';
-import { resetPlayer } from '../reducers/PlayerSlice';
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useAppDispatch, useAppSelector } from '@/store';
+import { resetPlayer, selectAuthorization, selectPlayerGames } from '@/reducers/PlayerSlice';
+import { changeCurrentGame, resetCurrentGame } from '@/reducers/CurrentGameSlice';
 import GameCreateEditPage from '@/pages/Games/GameCreateEditPage';
-import SubmitButton from '@lib/SubmitButton';
-import { resetCurrentGame } from '@/reducers/CurrentGameSlice';
 import GameInvitesBlock from '@/components/GameInvitesBlock';
+import { SelectInput } from '@lib/Inputs/SelectInput';
+import SubmitButton from '@lib/SubmitButton';
 
-const AuthGateNoGame: React.FC = () => {
+const AuthGateNoGame = () => {
   const dispatch = useAppDispatch();
-  const [newGameSwitch, switchNewGame] = useState<boolean>(false);
+  const games = useAppSelector(selectPlayerGames);
+  const auth = useAppSelector(selectAuthorization);
+  const [creating, setCreating] = useState(false);
+  const [selectedGameExt, setSelectedGameExt] = useState('');
+  const selectedGame = games.find((game) => game.ext === selectedGameExt);
 
-  const logout = async () => {
+  const enterGame = () => {
+    if (!selectedGame) return;
+    dispatch(changeCurrentGame({ auth, gameExt: selectedGame.ext }));
+  };
+
+  const logout = () => {
+    localStorage.removeItem('auth');
     dispatch(resetPlayer());
     dispatch(resetCurrentGame());
-
-    localStorage.clear();
     window.location.href = '/';
+  };
+
+  if (creating) {
+    return (
+      <div className="layout-main w-full">
+        <main className="grow p-2">
+          <GameCreateEditPage keepLocation />
+          <SubmitButton onClick={() => setCreating(false)}>Назад</SubmitButton>
+        </main>
+      </div>
+    );
   }
 
   return (
-    <>
-      {newGameSwitch ?
-        <div className='layout-main w-full'>
-          <div className='grow p-2 content-center transition-all duration-200'>
-            <GameCreateEditPage />
-          </div>     
-        </div> : 
-        // === Disclaimer === //
-        <div className='auth-gate-page'>
-          <div className='flex flex-col gap-6 p-4 text-center italic'>
-            <p className='text-2xl not-italic'>Вы ещё не участвуете ни в одной игре</p>
-            <div>
-              <p>Создайте игру и пригласите друзей</p>
-              <SubmitButton className='mt-3' onClick={() => switchNewGame(true)}>Создать игру</SubmitButton>
-            </div>
-            <div className='flex items-center justify-center gap-2'>
-              <div className={`h-px bg-gray-300 w-[40%]`} />
-              <p>или</p>
-              <div className={`h-px bg-gray-300 w-[40%]`} />
-            </div>
-            <GameInvitesBlock />
-          </div>
-
-          <SubmitButton 
-            key='authgate_nogame_logout'
-            danger
-            children={'Сменить аккаунт'}
-            onClick={logout}
-          />
-        </div>
-      }
-    </> 
-  )
-}
+    <div className="auth-gate-page">
+      <div className="flex w-full max-w-md flex-col gap-4 p-4 text-center">
+        <h1 className="text-2xl">Выбрать игру</h1>
+        {games.length > 0 ? (
+          <>
+            <SelectInput
+              className="text-left"
+              label="Игра"
+              options={games.map((game) => ({ key: game.ext, value: game.title }))}
+              setKey={selectedGame?.ext}
+              entityEdit={{ handleFieldChange: setSelectedGameExt }}
+            />
+            <SubmitButton disabled={!selectedGame} onClick={enterGame}>Войти</SubmitButton>
+          </>
+        ) : (
+          <p>Вы ещё не участвуете ни в одной игре</p>
+        )}
+        <GameInvitesBlock />
+        <SubmitButton onClick={() => setCreating(true)}>Создать игру</SubmitButton>
+        <Link to="/notes">Личные заметки</Link>
+        <SubmitButton danger onClick={logout}>Сменить аккаунт</SubmitButton>
+      </div>
+    </div>
+  );
+};
 
 export default AuthGateNoGame;

@@ -1,7 +1,6 @@
 import { useEffect } from 'react';
 import { QuestCard } from './QuestCard';
-import { selectCurrentGameQuests, loadCurrentGameQuests } from '@/reducers/CurrentGameSlice';
-import { selectIsLoadingNew } from '@/reducers/LoadingSlice';
+import { selectCurrentGameQuests, selectQuestsLoading, selectSelectedGameExt, loadCurrentGameQuests } from '@/reducers/CurrentGameSlice';
 import { selectAuthorization } from '@/reducers/PlayerSlice';
 import { useAppDispatch, useAppSelector } from '@/store';
 import LinkButton from '@lib/LinkButton';
@@ -11,11 +10,12 @@ const QuestList = () => {
   const dispatch = useAppDispatch();
   const auth = useAppSelector(selectAuthorization);
   const quests = useAppSelector(selectCurrentGameQuests);
-  const questLoading = useAppSelector(selectIsLoadingNew(loadCurrentGameQuests.typePrefix));
+  const gameExt = useAppSelector(selectSelectedGameExt);
+  const questLoading = useAppSelector(selectQuestsLoading);
 
   useEffect(() => {
-    dispatch(loadCurrentGameQuests({ auth }));
-  }, []);
+    if (gameExt) dispatch(loadCurrentGameQuests({ auth, gameExt }));
+  }, [auth, dispatch, gameExt]);
 
   return (
     <div className="layout-page">

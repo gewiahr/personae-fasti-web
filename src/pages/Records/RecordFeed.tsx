@@ -1,7 +1,6 @@
-import { selectCurrentGame, loadCurrentGameRecords } from "@/reducers/CurrentGameSlice";
-import { selectIsLoadingNew } from "@/reducers/LoadingSlice";
-import { selectAuthorization, selectPlayerExt } from "@/reducers/PlayerSlice";
-import { useAppDispatch, useAppSelector } from "@/store";
+import { selectCurrentGame, selectRecordsLoading } from "@/reducers/CurrentGameSlice";
+import { selectPlayerExt } from "@/reducers/PlayerSlice";
+import { useAppSelector } from "@/store";
 import { convertSuggestionDataToRender } from "@/types/suggestion";
 import Divider from "@lib/Divider";
 import LoadingLabel from "@lib/LoadingLabel";
@@ -25,11 +24,9 @@ type RecordSession = {
 }
 
 export const RecordFeed: React.FC<RecordFeedProps> = ({ records, editable = false, showQuests = false, showSessions = false }) => {
-  const dispatch = useAppDispatch();
   const { game, settings, players, sessions, quests, suggestions } = useAppSelector(selectCurrentGame);
-  const auth = useAppSelector(selectAuthorization);
   const playerExt = useAppSelector(selectPlayerExt);
-  const recordsLoading = useAppSelector(selectIsLoadingNew(loadCurrentGameRecords.typePrefix));
+  const recordsLoading = useAppSelector(selectRecordsLoading);
 
   const [ editing, setEditing ] = useState<Record | null>(null);
 
@@ -39,7 +36,6 @@ export const RecordFeed: React.FC<RecordFeedProps> = ({ records, editable = fals
 
   const onEditClose = () => {
     setEditing(null);
-    dispatch(loadCurrentGameRecords({auth}));
   };
 
   const orderedRecords = useMemo<RecordSession[]>(() => {

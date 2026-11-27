@@ -1,9 +1,11 @@
-import { useEffect, type ReactNode } from 'react';
+import { Fragment, useEffect, type ReactNode } from 'react';
+import { useLocation } from 'react-router-dom';
+import SubmitButton from '@lib/SubmitButton';
 import useTelegram from '../hooks/useTelegram';
 import AuthGateNoGame from './AuthGateNoGame';
 import { useAppDispatch, useAppSelector } from '../store';
-import { loginTG, loginToken, selectAuthorization, selectPlayerExt, selectPlayerLoading, setPlayerLoading } from '../reducers/PlayerSlice';
-import { selectCurrentGameInfo, selectCurrentGameLoading } from '../reducers/CurrentGameSlice';
+import { loadPlayerGames, loginTG, loginToken, selectAuthorization, selectPlayerExt, selectPlayerGamesStatus, selectPlayerLoading, setPlayerLoading } from '../reducers/PlayerSlice';
+import { changeCurrentGame, resetCurrentGame, selectCurrentGame } from '../reducers/CurrentGameSlice';
 import LoadingLabel from '../components/lib/LoadingLabel';
 import LoginComponent from './LoginComponent';
 import useOnlineStatus from '../hooks/useOnlineStatus';
@@ -12,13 +14,14 @@ export const AuthGate = ({ children }: { children: ReactNode }) => {
   const { TMA, initDataRaw } = useTelegram();
 
   const dispatch = useAppDispatch();
+  const { pathname } = useLocation();
 
   const playerExt = useAppSelector(selectPlayerExt);
   const auth = useAppSelector(selectAuthorization);
-  const currentGame = useAppSelector(selectCurrentGameInfo);
+  const { game, loading: gameIsLoading, error, selectedGameExt, selectionGeneration } = useAppSelector(selectCurrentGame);
+  const gamesStatus = useAppSelector(selectPlayerGamesStatus);
   const isAuthenticated = !!playerExt;
   const playerIsLoading = useAppSelector(selectPlayerLoading);
-  const gameIsLoading = useAppSelector(selectCurrentGameLoading);
   const isOnline = useOnlineStatus();
 
   useEffect(() => {
@@ -33,6 +36,12 @@ export const AuthGate = ({ children }: { children: ReactNode }) => {
     }
   }, [auth, dispatch, initDataRaw, isAuthenticated, isOnline, TMA]);
 
+  useEffect(() => {
+    if (playerExt && auth && gamesStatus === 'idle') {
+      dispatch(loadPlayerGames({ auth, restoreSelection: true }));
+    }
+  }, [auth, dispatch, gamesStatus, playerExt]);
+
   if (!isOnline && !isAuthenticated) return (
     <div className="auth-gate-page gap-4 text-center">
       <img className="size-24" src="/icons/pwa-192.png" alt="StoryShard" />
@@ -41,7 +50,7 @@ export const AuthGate = ({ children }: { children: ReactNode }) => {
     </div>
   );
 
-  if (playerIsLoading) return (  
+  if (playerIsLoading) return (
     <div className="auth-gate-page">
       <LoadingLabel />
     </div>
@@ -51,16 +60,26 @@ export const AuthGate = ({ children }: { children: ReactNode }) => {
     <LoginComponent />
   );
 
-  if (gameIsLoading) return (
+  if (pathname === '/notes' || pathname === '/notes/') return <>{children}</>;
+
+  if (gameIsLoading || gamesStatus === 'idle' || gamesStatus === 'loading') return (
     <div className="auth-gate-page">
       <LoadingLabel />
     </div>
   );
 
-  if (currentGame == null) return (
-    <AuthGateNoGame />
+  if (gamesStatus === 'error' || error) return (
+    <div className="auth-gate-page gap-4 text-center">
+      <p>{error || 'Не удалось загрузить список игр'}</p>
+      <SubmitButton onClick={() => {
+        if (error) dispatch(changeCurrentGame({ auth, gameExt: selectedGameExt }));
+        else dispatch(loadPlayerGames({ auth, restoreSelection: true }));
+      }}>Повторить</SubmitButton>
+      {error && <SubmitButton onClick={() => dispatch(resetCurrentGame())}>Выбрать другую игру</SubmitButton>}
+    </div>
   );
 
-  return <>{children}</>;
-};
+  if (!game) return <AuthGateNoGame />;
 
+  return <Fragment key={selectionGeneration}>{children}</Fragment>;
+};

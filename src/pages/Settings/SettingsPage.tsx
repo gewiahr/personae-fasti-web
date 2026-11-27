@@ -6,6 +6,7 @@ import GameInvitesBlock from "@/components/GameInvitesBlock";
 import ConfirmButton from "@lib/ConfirmButton";
 import { SelectInput } from "@lib/Inputs/SelectInput";
 import SubmitButton from "@lib/SubmitButton";
+import { captureGameRequestScope } from "@/utils/gameApi";
 import { useNavigate } from "react-router-dom";
 
 
@@ -29,11 +30,15 @@ const SettingsPage = () => {
   };
 
   const handleNewSession = () => {
-    dispatch(startNewSession({ auth }))
+    if (!game) return;
+    const isCurrent = captureGameRequestScope();
+    dispatch(startNewSession({ auth, gameExt: game.ext }))
       .unwrap()
       .then(() => {
+        if (!isCurrent()) return;
         addNotification('Началась новая сессия', 'success');
       }).catch((e: any) => {
+        if (!isCurrent()) return;
         addNotification(e.message, 'error');
       });
   };

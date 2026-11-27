@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { FiLink } from 'react-icons/fi';
 import { useNotifications } from '@/context/NotificationContext';
 import { loadCurrentGameImageQuota } from '@/reducers/CurrentGameSlice';
@@ -6,12 +6,14 @@ import { selectAuthorization } from '@/reducers/PlayerSlice';
 import { useAppDispatch, useAppSelector } from '@/store';
 import type { EntityImage, EntityImageList } from '@/types/image';
 import { api } from '@/utils/api';
+import { captureGameRequestScope, gamePath } from '@/utils/gameApi';
 import { InputField } from './Inputs/InputField';
 import SubmitButton from './SubmitButton';
 import { DesktopEntityImageItem, MobileEntityImageItem } from './EntityImageItem';
 import { ImageFileUpload } from './ImageFileUpload';
 
 interface ImageUploadProps {
+  gameExt: string;
   entityType: string;
   entityExt: string;
 }
@@ -48,7 +50,7 @@ const validateImageURL = (value: string) => {
   return undefined;
 };
 
-export const ImageUpload = ({ entityType, entityExt }: ImageUploadProps) => {
+export const ImageUpload = ({ gameExt, entityType, entityExt }: ImageUploadProps) => {
   const dispatch = useAppDispatch();
   const auth = useAppSelector(selectAuthorization);
   const { addNotification } = useNotifications();
@@ -58,12 +60,16 @@ export const ImageUpload = ({ entityType, entityExt }: ImageUploadProps) => {
   const [previewReady, setPreviewReady] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const listRequestId = useRef(0);
 
-  const endpoint = `/entities/${entityType}/${entityExt}/images`;
+  const entityEndpoint = gamePath(gameExt, `/entity/${entityType}/${encodeURIComponent(entityExt)}`);
 
   const loadImages = async () => {
+    const isCurrentGameRequest = captureGameRequestScope();
+    const requestId = ++listRequestId.current;
     setLoading(true);
-    const response = await api.get<EntityImageList>(endpoint, auth);
+    const response = await api.get<EntityImageList>(`${entityEndpoint}/images`, auth);
+    if (!isCurrentGameRequest() || listRequestId.current !== requestId) return;
     if (response.error) {
       addNotification(response.error.message, 'error');
     } else {
@@ -72,9 +78,13 @@ export const ImageUpload = ({ entityType, entityExt }: ImageUploadProps) => {
     setLoading(false);
   };
 
+  const loadInitialImages = useEffectEvent(loadImages);
   useEffect(() => {
-    void loadImages();
-  }, [entityType, entityExt, auth]);
+    void loadInitialImages();
+    return () => {
+      listRequestId.current++;
+    };
+  }, [entityEndpoint, auth]);
 
   const handleURLChange = (value: string) => {
     setURL(value);
@@ -94,7 +104,9 @@ export const ImageUpload = ({ entityType, entityExt }: ImageUploadProps) => {
     }
 
     setSaving(true);
-    const response = await api.post<EntityImage>(`${endpoint}/external`, auth, { url: url.trim() });
+    const isCurrentGameRequest = captureGameRequestScope();
+    const response = await api.post<EntityImage>(`${entityEndpoint}/image/external`, auth, { url: url.trim() });
+    if (!isCurrentGameRequest()) return;
     setSaving(false);
     if (response.error) {
       setError(response.error.data?.fields?.url ?? response.error.message);
@@ -105,11 +117,13 @@ export const ImageUpload = ({ entityType, entityExt }: ImageUploadProps) => {
     setError(undefined);
     setPreviewReady(false);
     await loadImages();
-    addNotification('Изображение добавлено', 'success');
+    if (isCurrentGameRequest()) addNotification('Изображение добавлено', 'success');
   };
 
   const setMain = async (imageExt: string) => {
-    const response = await api.patch<EntityImage>(`/images/${imageExt}/main`, auth, {});
+    const isCurrentGameRequest = captureGameRequestScope();
+    const response = await api.patch<EntityImage>(gamePath(gameExt, `/image/${encodeURIComponent(imageExt)}/main`), auth, {});
+    if (!isCurrentGameRequest()) return;
     if (response.error) {
       addNotification(response.error.message, 'error');
       return;
@@ -118,17 +132,20 @@ export const ImageUpload = ({ entityType, entityExt }: ImageUploadProps) => {
   };
 
   const deleteImage = async (imageExt: string) => {
-    const response = await api.delete(`/images/${imageExt}`, auth);
+    const isCurrentGameRequest = captureGameRequestScope();
+    const response = await api.delete(gamePath(gameExt, `/image/${encodeURIComponent(imageExt)}`), auth);
+    if (!isCurrentGameRequest()) return;
     if (response.error) {
       addNotification(response.error.message, 'error');
       return;
     }
     await loadImages();
+    if (!isCurrentGameRequest()) return;
     addNotification('Изображение удалено', 'success');
     try {
-      await dispatch(loadCurrentGameImageQuota({ auth })).unwrap();
+      await dispatch(loadCurrentGameImageQuota({ auth, gameExt })).unwrap();
     } catch {
-      addNotification('Не удалось обновить квоту хранилища', 'error');
+      if (isCurrentGameRequest()) addNotification('Не удалось обновить квоту хранилища', 'error');
     }
   };
 
@@ -137,7 +154,7 @@ export const ImageUpload = ({ entityType, entityExt }: ImageUploadProps) => {
 
   return (
     <div className="space-y-4">
-      <ImageFileUpload entityType={entityType} entityExt={entityExt} onUploaded={loadImages} />
+      <ImageFileUpload gameExt={gameExt} entityType={entityType} entityExt={entityExt} onUploaded={loadImages} />
 
       <div className="flex items-center gap-3 py-1 text-sm text-(--color-gray)">
         <span className="h-px flex-1 bg-(--color-gray) opacity-40" />

@@ -9,7 +9,6 @@ export type LoginInfo = {
 export type PlayerFull = {
   ext: string;
   username: string;
-  gameExt?: string;
   settings: PlayerSettings;
 };
 

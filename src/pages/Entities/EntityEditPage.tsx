@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import GameResourcePrompt from '@/components/GameResourcePrompt';
 import { useApi } from '@/hooks/useApi';
-import { selectCurrentGameSuggestions, selectCurrentGameInfo } from '@/reducers/CurrentGameSlice';
+import { selectCurrentGameSuggestions, selectCurrentGameInfo, selectSelectedGameExt } from '@/reducers/CurrentGameSlice';
 import { selectAuthorization, selectPlayerExt } from '@/reducers/PlayerSlice';
 import { useAppSelector } from '@/store';
 import { convertSuggestionDataToRender } from '@/types/suggestion';
 import { api } from '@/utils/api';
+import { captureGameRequestScope, gamePath } from '@/utils/gameApi';
 import FoldableCategory from '@lib/FoldableCategory';
 import ImageUpload from '@lib/ImageUpload';
 import { InputField } from '@lib/Inputs/InputField';
@@ -23,20 +25,26 @@ const EntityEditPage = () => {
   const { ext } = useParams();
   const navigate = useNavigate();
   const { entityType, metaData } = useEntityContext();
-   const newEntity = !ext;
+  const newEntity = !ext;
 
   type EntityModel = EntityMetaDataTypeMap[typeof entityType]['edit'];
 
   const auth = useAppSelector(selectAuthorization);
+  const gameExt = useAppSelector(selectSelectedGameExt);
   const suggestionData = useAppSelector(selectCurrentGameSuggestions);
   const playerExt = useAppSelector(selectPlayerExt);
   const game = useAppSelector(selectCurrentGameInfo);
   const { addNotification } = useNotifications();
   
   const [entity, setEntity] = useState<EntityModel | null>(newEntity ? {} as EntityModel : null);
-  const { data: pageData, loading, error } = useApi.get(`/${metaData.EntityType}/${ext}`, auth, [], newEntity);
+  const resourcePath = ext ? `/${metaData.EntityType}/${encodeURIComponent(ext)}` : `/${metaData.EntityType}`;
+  const endpoint = gamePath(gameExt, resourcePath);
+  const { data: pageData, loading, error } = useApi.get<Partial<Record<typeof metaData.EntityType, EntityModel>>>(
+    endpoint, auth, [gameExt, metaData.EntityType, ext], newEntity,
+  );
   const [hidden, setHidden] = useState<boolean>(entity && entity?.hidden || false);
   const [validationErrors, setValidationErrors] = useState<ValidationErrors>({});
+  const errorPage = <p>Данные недоступны</p>;
 
   const parentLocationOptions = suggestionData.entities
     .filter((suggestion) => suggestion.type === 'location' && !suggestion.secret)
@@ -46,9 +54,10 @@ const EntityEditPage = () => {
 
   // Sync data to state
   useEffect(() => {
-    if (pageData && pageData[metaData.EntityType] && suggestionData) {
-      setEntity(pageData[metaData.EntityType]);
-      setHidden(pageData[metaData.EntityType].hidden)
+    const loadedEntity = pageData?.[metaData.EntityType];
+    if (loadedEntity && suggestionData) {
+      setEntity(loadedEntity);
+      setHidden(loadedEntity.hidden);
     }
   }, [pageData, suggestionData, metaData]);
 
@@ -86,10 +95,10 @@ const EntityEditPage = () => {
 
     normalizedEntity.hidden = hidden
 
-    const endpoint = `/${metaData.EntityType}`;
     const method = newEntity ? api.post : api.put;
-
+    const isCurrentGameRequest = captureGameRequestScope();
     const { data, error: saveError } = await method<Record<string, EntityModel>>(endpoint, auth, normalizedEntity);
+    if (!isCurrentGameRequest()) return;
     if (saveError?.data?.fields) {
       setValidationErrors(saveError.data.fields);
       addNotification(saveError.data.fields.description ?? 'Исправьте ошибки в форме', 'error');
@@ -107,7 +116,9 @@ const EntityEditPage = () => {
       {loading ? (
         <LoadingLabel />
       ) : !newEntity && (error || !entity) ? (
-        <p>Данные недоступны</p>
+        ext && error?.status === 404 ? (
+          <GameResourcePrompt type={metaData.EntityType} ext={ext}>{errorPage}</GameResourcePrompt>
+        ) : errorPage
       ) : (<div className='flex flex-col'>
         { entity && metaData.Fields.map((field) => {
           if (field.EditType == 'input') {
@@ -147,7 +158,11 @@ const EntityEditPage = () => {
         </>}
 
         {/* Image */}
-        {ext && <FoldableCategory title='Изображение' children={<ImageUpload entityType={metaData.EntityType} entityExt={ext} />} />}
+        {ext && (
+          <FoldableCategory title='Изображение'>
+            <ImageUpload key={endpoint} gameExt={gameExt} entityType={metaData.EntityType} entityExt={ext} />
+          </FoldableCategory>
+        )}
         
         {/* TODO: Verify game ownership from request data instead of local storage. */}
         {playerExt === game?.gmExt && <div className='py-2'>

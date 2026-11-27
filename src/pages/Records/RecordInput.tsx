@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { useNotifications } from '@/context/NotificationContext';
+import { captureGameRequestScope } from '@/utils/gameApi';
 import { LuChevronDown } from 'react-icons/lu';
 import { selectCurrentGame, postNewRecord } from '@/reducers/CurrentGameSlice';
 import { selectAuthorization, selectPlayerExt } from '@/reducers/PlayerSlice';
@@ -23,31 +25,32 @@ export const RecordInput = () => {
   const { game, quests, suggestions } = useAppSelector(selectCurrentGame);
   const playerExt = useAppSelector(selectPlayerExt);
 
-  const showPostSettings = (quests && quests.length > 0) || (playerExt === game?.ext);
+  const { addNotification } = useNotifications();
+  const showPostSettings = quests.length > 0 || playerExt === game?.gmExt;
 
-  useEffect(() => {
-  
-  }, [suggestions]);
-
-  const handleSubmit = () => {
-    if (input.trim() === '' || !suggestions) return;
-    if (!game || !playerExt) return;
-
+  const handleSubmit = async () => {
+    if (input.trim() === '' || !game || !playerExt || isSubmitting) return;
+    const isCurrent = captureGameRequestScope();
     setIsSubmitting(true);
 
-    dispatch(postNewRecord({
-      auth,
-      content: input,
-      hidden: postHidden,
-      questExt
-    }));
-
-    setInput('');
-    setQuestExt('');
-    setPostHidden(false);
-    setInputKey(prev => prev + 1);
-
-    setIsSubmitting(false);
+    try {
+      await dispatch(postNewRecord({
+        auth, gameExt: game.ext, content: input, hidden: postHidden, questExt,
+      })).unwrap();
+      if (!isCurrent()) return;
+      setInput('');
+      setQuestExt('');
+      setPostHidden(false);
+      setInputKey((previous) => previous + 1);
+    } catch (error) {
+      if (!isCurrent()) return;
+      const message = error && typeof error === 'object' && 'message' in error
+        ? String(error.message)
+        : 'Не удалось опубликовать запись';
+      addNotification(message, 'error');
+    } finally {
+      if (isCurrent()) setIsSubmitting(false);
+    }
   };
 
   const handleFieldChange = (value: string) => {

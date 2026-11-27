@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { RecordFeed } from "./RecordFeed";
 import { RecordInput } from "./RecordInput";
-import { selectCurrentGame, loadCurrentGameRecords, loadCurrentGameQuests, loadCurrentGameSuggestions } from "@/reducers/CurrentGameSlice";
+import { selectCurrentGame, loadCurrentGameRecords } from "@/reducers/CurrentGameSlice";
 import { selectAuthorization } from "@/reducers/PlayerSlice";
 import { useAppDispatch, useAppSelector } from "@/store";
 
@@ -9,13 +9,11 @@ import { useAppDispatch, useAppSelector } from "@/store";
 export const RecordPage = () => {
   const dispatch = useAppDispatch();
   const auth = useAppSelector(selectAuthorization);
-  const { game, records } = useAppSelector(selectCurrentGame);
+  const { game, records, selectedGameExt } = useAppSelector(selectCurrentGame);
 
   useEffect(() => {
-    dispatch(loadCurrentGameRecords({ auth }));
-    dispatch(loadCurrentGameQuests({ auth }));
-    dispatch(loadCurrentGameSuggestions({ auth }));
-  }, []);
+    if (selectedGameExt) dispatch(loadCurrentGameRecords({ auth, gameExt: selectedGameExt }));
+  }, [auth, dispatch, selectedGameExt]);
 
   return (
     <div className="layout-page">

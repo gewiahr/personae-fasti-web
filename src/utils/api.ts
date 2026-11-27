@@ -48,9 +48,10 @@ export const api = {
     endpoint: string,
     authorization: string,
     body?: any,
-    imageBody?: boolean
+    imageBody?: boolean,
+    signal?: AbortSignal,
   ): Promise<ApiResponse<T>> => {
-    return makeRequest<T>(endpoint, method, authorization, body, imageBody);
+    return makeRequest<T>(endpoint, method, authorization, body, imageBody, signal);
   },
 };
 
@@ -59,7 +60,8 @@ async function makeRequest<T>(
   method: string,
   authorization: string,
   body?: any,
-  imageBody: boolean = false, 
+  imageBody: boolean = false,
+  signal?: AbortSignal,
 ): Promise<ApiResponse<T>> {
   try {
     const headers: Record<string, string> = {};
@@ -69,31 +71,26 @@ async function makeRequest<T>(
     const response = await fetch(`${config.apiBaseUrl}${endpoint}`, {
       method,
       headers,
+      signal,
       body: !body || method == 'GET' ? null : imageBody ? body : JSON.stringify(body),
     });
 
+    const raw = await response.text();
     if (!response.ok) {
-      let errorData: any;
+      let data: ApiError['data'];
       try {
-        errorData = await response.json();
+        const parsed: unknown = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') data = parsed as ApiError['data'];
       } catch {
-        errorData = { message: await response.text() };
+        // Keep the HTTP status for responses outside the JSON API.
       }
-      const error: ApiError = {
-        message: errorData.error || 'Request failed',
+      return {
         status: response.status,
-        data: errorData,
+        error: { status: response.status, message: data?.error || response.statusText || 'Ошибка запроса', data },
       };
-      return { status: response.status, error };
     }
 
-    // Handle empty responses for DELETE
-    if (method === 'DELETE' && response.status === 204) {
-      return { data: undefined as unknown as T, status: response.status };
-    }
-
-    const data = await response.json();
-    return { data, status: response.status };
+    return { data: raw ? JSON.parse(raw) as T : undefined, status: response.status };
   } catch (err) {
     const error: ApiError = {
       message: err instanceof Error ? err.message : 'Unknown error occurred',

@@ -1,8 +1,6 @@
-import { useEffect } from 'react';
 import { LuCheck, LuTrash2 } from 'react-icons/lu';
 
 import { useNotifications } from '@/context/NotificationContext';
-import { loadCurrentGame, selectCurrentGameInfo } from '@/reducers/CurrentGameSlice';
 import {
   loadPlayerGames,
   selectAuthorization,
@@ -18,14 +16,9 @@ import FoldableCategory from '@lib/FoldableCategory';
 const GameInvitesBlock = () => {
   const dispatch = useAppDispatch();
   const auth = useAppSelector(selectAuthorization);
-  const currentGame = useAppSelector(selectCurrentGameInfo);
   const playerInvites = useAppSelector(selectPlayerInvites);
   const playerUsername = useAppSelector(selectPlayerUsername);
   const { addNotification } = useNotifications();
-
-  useEffect(() => {
-    if (auth) dispatch(loadPlayerGames({ auth }));
-  }, [auth, dispatch]);
 
   const handleInviteAccept = async (invite: GameInvites) => {
     const { error, status } = await api.post(`/player/invite/accept/${invite.inviteCode}`, auth, null);
@@ -37,7 +30,6 @@ const GameInvitesBlock = () => {
 
     addNotification(`Вы приняли приглашение на игру "${invite.gameTitle}"`, 'success');
     try {
-      if (!currentGame) await dispatch(loadCurrentGame({ auth })).unwrap();
       await dispatch(loadPlayerGames({ auth })).unwrap();
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Не удалось обновить данные игрока';

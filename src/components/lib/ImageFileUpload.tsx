@@ -6,10 +6,12 @@ import { selectAuthorization } from '@/reducers/PlayerSlice';
 import { useAppDispatch, useAppSelector } from '@/store';
 import type { EntityImage } from '@/types/image';
 import { api } from '@/utils/api';
+import { captureGameRequestScope, gamePath } from '@/utils/gameApi';
 import SubmitButton from './SubmitButton';
 import StorageQuotaBar, { formatBytes } from './StorageQuotaBar';
 
 interface ImageFileUploadProps {
+  gameExt: string;
   entityType: string;
   entityExt: string;
   onUploaded: () => Promise<void>;
@@ -17,7 +19,7 @@ interface ImageFileUploadProps {
 
 const acceptedImageTypes = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
-export const ImageFileUpload = ({ entityType, entityExt, onUploaded }: ImageFileUploadProps) => {
+export const ImageFileUpload = ({ gameExt, entityType, entityExt, onUploaded }: ImageFileUploadProps) => {
   const dispatch = useAppDispatch();
   const auth = useAppSelector(selectAuthorization);
   const quota = useAppSelector(selectCurrentGameImageQuota);
@@ -62,12 +64,14 @@ export const ImageFileUpload = ({ entityType, entityExt, onUploaded }: ImageFile
     setUploading(true);
     const body = new FormData();
     body.append('file', selected.file);
+    const isCurrentGameRequest = captureGameRequestScope();
     const response = await api.post<EntityImage>(
-      `/entities/${entityType}/${entityExt}/images`,
+      gamePath(gameExt, `/entity/${entityType}/${encodeURIComponent(entityExt)}/image`),
       auth,
       body,
       true,
     );
+    if (!isCurrentGameRequest()) return;
     setUploading(false);
 
     if (response.error) {
@@ -77,8 +81,9 @@ export const ImageFileUpload = ({ entityType, entityExt, onUploaded }: ImageFile
 
     clearSelection();
     await onUploaded();
-    await dispatch(loadCurrentGameImageQuota({ auth }));
-    addNotification('Изображение загружено', 'success');
+    if (!isCurrentGameRequest()) return;
+    await dispatch(loadCurrentGameImageQuota({ auth, gameExt }));
+    if (isCurrentGameRequest()) addNotification('Изображение загружено', 'success');
   };
 
   return (

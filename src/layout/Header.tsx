@@ -27,7 +27,7 @@ const Header: React.FC<HeaderProps> = ({ isMenuOpen, switchMenuOpen, closeMenu }
     dispatch(resetPlayer());
     dispatch(resetCurrentGame());
 
-    localStorage.clear();
+    localStorage.removeItem('auth');
     window.location.href = '/';
   }
 

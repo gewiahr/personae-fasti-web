@@ -1,69 +1,62 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { api } from '../utils/api';
 import type { ApiError } from '../types/api';
 
-type ApiResponse<T> = {
-  data: T | null;
-  loading: boolean;
-  error?: ApiError;
-  status: number;
-  refetch: (newConfig? : Partial<ApiRequest>) => void;
-};
-
 type ApiRequest = {
   method?: string;
-  endpoint?: string; 
+  endpoint?: string;
   body?: string | null;
   authorization: string;
 };
 
-function useApiCore<T = any>(
-  config: ApiRequest,
-  skip: boolean = false,
-  dependencies: any[] = [],
-): ApiResponse<T> {
-  const [data, setData] = useState<T | null>(null);
-  const [loading, setLoading] = useState(!skip);
-  const [error, setError] = useState<ApiError>();
-  const [status, setStatus] = useState<number>(0);
+type ApiResult<T> = {
+  data: T | null;
+  loading: boolean;
+  error?: ApiError;
+  status: number;
+};
 
-  const fetchData = useCallback(async (overrideConfig?: Partial<ApiRequest>) => {
-    const mergedConfig = { ...config, ...overrideConfig };
-  
+function useApiCore<T>(
+  { method = 'GET', endpoint = '/', body, authorization }: ApiRequest,
+  skip = false,
+  dependencies: unknown[] = [],
+) {
+  const [result, setResult] = useState<{ key: string; value: ApiResult<T> }>();
+  const controller = useRef<AbortController | null>(null);
+  const key = JSON.stringify([method, endpoint, body, authorization, skip, dependencies]);
+
+  const refetch = useCallback((override: Partial<ApiRequest> = {}) => {
     if (skip) return;
-    
-    setLoading(true);
-    
-    try {
-      const { data, status, error } = await api.fetch<T>(mergedConfig.method || "GET", mergedConfig.endpoint || "/", mergedConfig.authorization, mergedConfig.body);
-      
-      if (error) {
-        setError(error);
-        setStatus(status);
-      } else {
-        setData(data || null);
-        setStatus(status);
-      }
-    } catch (err) {
-      setError({
-        message: (err as Error).message || 'Unknown error',
-        status: 500
-      });
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+
+    controller.current?.abort();
+    const request = new AbortController();
+    controller.current = request;
+    setResult((previous) => ({
+      key,
+      value: { data: previous?.key === key ? previous.value.data : null, loading: true, status: 0 },
+    }));
+
+    void api.fetch<T>(
+      override.method ?? method,
+      override.endpoint ?? endpoint,
+      override.authorization ?? authorization,
+      override.body !== undefined ? override.body : body,
+      false,
+      request.signal,
+    ).then(({ data, error, status }) => {
+      if (request.signal.aborted) return;
+      setResult({ key, value: { data: data ?? null, loading: false, error, status } });
+    });
+  }, [authorization, body, endpoint, key, method, skip]);
 
   useEffect(() => {
-    fetchData();
-  }, [fetchData, ...dependencies]);
+    refetch();
+    return () => controller.current?.abort();
+  }, [refetch]);
 
-  const refetch = useCallback((newConfig?: Partial<ApiRequest>) => {
-    fetchData(newConfig);
-  }, [fetchData]);
-
-  return { data, loading, error, status, refetch };
-};
+  const value: ApiResult<T> = result?.key === key ? result.value : { data: null, loading: !skip, status: 0 };
+  return { ...value, refetch };
+}
 
 export const useApi = {
   get: <T = any>(

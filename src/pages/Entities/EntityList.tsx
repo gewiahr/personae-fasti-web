@@ -1,47 +1,32 @@
+import { useApi } from "@/hooks/useApi";
+import { selectCurrentGamePlayers, selectSelectedGameExt } from "@/reducers/CurrentGameSlice";
 import { selectAuthorization, selectPlayerExt } from "@/reducers/PlayerSlice";
 import { useAppSelector } from "@/store";
-import type { ApiError } from "@/types/api";
 import type { EntityMetaDataTypeMap } from "@/types/entities";
-import { api } from "@/utils/api";
+import { gamePath } from "@/utils/gameApi";
 import LinkButton from "@lib/LinkButton";
-import LoadingLabel from "@lib/LoadingLabel";
-import { useState, useEffect } from "react";
 import { ErrorPage } from "../ErrorPage";
+import { LoadingPage } from "../LoadingPage";
 import EntityCard from "./EntityCard";
 import { useEntityContext } from "./EntityLayout";
-import { selectCurrentGamePlayers } from "@/reducers/CurrentGameSlice";
-import { LoadingPage } from "../LoadingPage";
 
 const EntityList = () => {
   const { entityType, metaData } = useEntityContext();
 
   type EntityBriefModel = EntityMetaDataTypeMap[typeof entityType]['brief'];
-  
-  const [entities, setEntities] = useState<EntityBriefModel[]>([]);
-  const [error, setError] = useState<ApiError | null>(null);
-  const [loading, setLoading] = useState<boolean>(true);
 
   const auth = useAppSelector(selectAuthorization);
+  const gameExt = useAppSelector(selectSelectedGameExt);
   const playerExt = useAppSelector(selectPlayerExt);
   const players = useAppSelector(selectCurrentGamePlayers);
 
-  useEffect(() => {
-    const fetchEntitiesInfo = async () => {
-      const { data, error } = await api.get<Record<string, EntityBriefModel[]>>(`/${metaData.EntityTypePl}`, auth);
-      if (error) {
-        setError(error);
-      } else if (data) {
-        setEntities(data[metaData.EntityTypePl]);
-        setError(null);
-      }
-    };
+  const { data, loading, error } = useApi.get<Record<string, EntityBriefModel[]>>(
+    gamePath(gameExt, `/${metaData.EntityTypePl}`),
+    auth,
+    [gameExt, entityType],
+  );
+  const entities = data?.[metaData.EntityTypePl] ?? [];
 
-    setLoading(true);
-    fetchEntitiesInfo();
-    setLoading(false);
-  }, [entityType]);
-
-  // TODO: fix loading
   if (loading) return <LoadingPage />
 
   if (error) return <ErrorPage error={error} entityMeta={metaData} />
@@ -55,7 +40,7 @@ const EntityList = () => {
         </LinkButton>
       </div>
 
-      {entities && entities.length > 0 ? <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+      {entities.length > 0 ? <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {entities.map((entity) => {
           const ownerExt = entityType === 'chars' && 'playerExt' in entity ? entity.playerExt : undefined;
 
@@ -70,7 +55,6 @@ const EntityList = () => {
           );
         })}
       </div> :
-      loading ? <LoadingLabel /> :
       <div className='mt-8 text-center text-xl italic'>
         <p>{`Пока что в этой кампании нет ни одного ${metaData.EntityNameAcc.toLowerCase()}. Пора создать парочку!`}</p>
       </div>}

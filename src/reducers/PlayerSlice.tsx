@@ -2,9 +2,10 @@ import { createAsyncThunk, createSlice, type PayloadAction } from '@reduxjs/tool
 import type { PlayerGamesInfo } from '@/types/request';
 import type { GameBrief, GameInvites } from '@/types/game'; 
 import type { LoginInfo, PlayerFull, PlayerSettings } from '@/types/player';
-import { type RootState } from '@/store';
+import type { AppDispatch, RootState } from '@/store';
 import { api } from '@/utils/api';
-import { loadCurrentGame, setCurrentGame, setCurrentGameLoading } from './CurrentGameSlice';
+import { changeCurrentGame, resetCurrentGame } from './CurrentGameSlice';
+import { readGameSelection, saveGameSelection } from '@/utils/gameApi';
 
 type UITheme = {
   color: 'blue' | 'mint' | 'olive' | 'tomato' | 'purple';
@@ -18,6 +19,8 @@ export type PlayerData = {
   loading: boolean;
   token: string;
   games: GameBrief[];
+  gamesStatus: 'idle' | 'loading' | 'ready' | 'error';
+  gamesRequestId: string | null;
   invites: GameInvites[];
   theme: UITheme;
 };
@@ -29,6 +32,8 @@ const initialState: PlayerData = {
   loading: true,
   token: window.localStorage.getItem('auth') || '',
   games: [],
+  gamesStatus: 'idle',
+  gamesRequestId: null,
   invites: [],
   theme: {
     color: 'blue',
@@ -43,15 +48,10 @@ export const loginToken = createAsyncThunk(
       const { data, error } = await api.get<LoginInfo>(`/login`, params.token);
       if (error) throw error;
       if (data) {
+        appThunk.dispatch(resetCurrentGame());
         appThunk.dispatch(setPlayerInfo(data.player));
         appThunk.dispatch(setAuthorizationToken(data.authorization));
         window.localStorage.setItem('auth', data.authorization);
-
-        if (data.player.gameExt) {
-          appThunk.dispatch(loadCurrentGame({ auth: data.authorization }));
-        } else {
-          appThunk.dispatch(setCurrentGameLoading(false));
-        }
       }
     } catch (e: any) {
       throw e;
@@ -69,15 +69,10 @@ export const loginWeb = createAsyncThunk(
 
       if (error) throw error;
       if (data) {
+        appThunk.dispatch(resetCurrentGame());
         appThunk.dispatch(setPlayerInfo(data.player));
         appThunk.dispatch(setAuthorizationToken(data.authorization));
         window.localStorage.setItem('auth', data.authorization);
-
-        if (data.player.gameExt) {
-          appThunk.dispatch(loadCurrentGame({ auth: data.authorization }));
-        } else {
-          appThunk.dispatch(setCurrentGameLoading(false));
-        }
       }
     } catch (e: any) {
       throw e;
@@ -94,15 +89,10 @@ export const loginTG = createAsyncThunk(
       const { data, error } = await api.post<LoginInfo>(`/login/tg`, "", { initDataRaw: params.rawData });
       if (error) throw error;
       if (data) {
+        appThunk.dispatch(resetCurrentGame());
         appThunk.dispatch(setPlayerInfo(data.player));
         appThunk.dispatch(setAuthorizationToken(data.authorization));
         window.localStorage.setItem('auth', data.authorization);
-
-        if (data.player.gameExt) {
-          appThunk.dispatch(loadCurrentGame({ auth: data.authorization }));
-        } else {
-          appThunk.dispatch(setCurrentGameLoading(false));
-        }
       }
     } catch (e: any) {
       throw e;
@@ -119,15 +109,10 @@ export const signup = createAsyncThunk(
       const { data, error } = await api.post<LoginInfo>("/signup", "", params);
       if (error) throw error;
       if (data) {
+        appThunk.dispatch(resetCurrentGame());
         appThunk.dispatch(setPlayerInfo(data.player));
         appThunk.dispatch(setAuthorizationToken(data.authorization));
         window.localStorage.setItem('auth', data.authorization);
-
-        if (data.player) {
-          appThunk.dispatch(loadCurrentGame({ auth: data.authorization }));
-        } else {
-          appThunk.dispatch(setCurrentGameLoading(false));
-        }
       }
     } catch (e: any) {
       throw e;
@@ -137,21 +122,37 @@ export const signup = createAsyncThunk(
   }
 );
 
-export const loadPlayerGames = createAsyncThunk(
-  'loadPlayerGames',
-  async (params: { auth: string }, appThunk) => {
-    try {
-      const { data, error } = await api.get<PlayerGamesInfo>("/player/settings", params.auth);
-      if (error) throw error;
-      appThunk.dispatch(setPlayerGames(data?.playerGames || []));
-      appThunk.dispatch(setPlayerInvites(data?.playerInvites || []));
-      appThunk.dispatch(setCurrentGame(data?.currentGame || null));
-    } catch (e: any) {
-      throw e;
-    } finally {
+const playerThunk = createAsyncThunk.withTypes<{ state: RootState; dispatch: AppDispatch }>();
 
+export const loadPlayerGames = playerThunk<
+  { games: GameBrief[]; invites: GameInvites[] } | undefined,
+  { auth: string; restoreSelection?: boolean }
+>(
+  'loadPlayerGames',
+  async ({ auth, restoreSelection }, { dispatch, getState, requestId, signal }) => {
+    const { ext } = getState().player;
+    const { data, error } = await api.fetch<PlayerGamesInfo>('GET', '/player/settings', auth, undefined, false, signal);
+    const player = getState().player;
+    if (player.ext !== ext || player.token !== auth || player.gamesRequestId !== requestId) return;
+    if (error || !data) throw new Error(error?.message || 'Не удалось загрузить список игр');
+
+    const games = data.playerGames ?? [];
+    if (restoreSelection) {
+      const savedGame = readGameSelection(ext);
+      if (savedGame && games.some((game) => game.ext === savedGame)) {
+        dispatch(changeCurrentGame({ auth, gameExt: savedGame }));
+      } else if (savedGame) {
+        saveGameSelection(ext, null);
+      }
     }
-  }
+    return { games, invites: data.playerInvites ?? [] };
+  },
+  {
+    condition: ({ auth, restoreSelection }, { getState }) => {
+      const player = getState().player;
+      return Boolean(player.ext) && player.token === auth && (!restoreSelection || !player.gamesRequestId);
+    },
+  },
 );
 
 const PlayerSlice = createSlice({
@@ -160,6 +161,12 @@ const PlayerSlice = createSlice({
   reducers: {
     setPlayerInfo: (state, action: PayloadAction<PlayerFull | null>) => {
       if (action.payload) {
+        if (state.ext !== action.payload.ext) {
+          state.games = [];
+          state.invites = [];
+          state.gamesStatus = 'idle';
+          state.gamesRequestId = null;
+        }
         state.ext = action.payload.ext;
         state.username = action.payload.username;
         state.settings = action.payload.settings;
@@ -175,13 +182,26 @@ const PlayerSlice = createSlice({
     setPlayerLoading: (state, action: PayloadAction<boolean>) => {
       state.loading = action.payload;
     },
-    setPlayerGames: (state, action: PayloadAction<GameBrief[]>) => {
-      state.games = action.payload;
-    },
-    setPlayerInvites: (state, action: PayloadAction<GameInvites[]>) => {
-      state.invites = action.payload;
-    },
-    resetPlayer: () => initialState
+    resetPlayer: () => ({ ...initialState, token: '', loading: false }),
+  },
+  extraReducers: (builder) => {
+    builder
+      .addCase(loadPlayerGames.pending, (state, action) => {
+        state.gamesRequestId = action.meta.requestId;
+        if (state.gamesStatus !== 'ready') state.gamesStatus = 'loading';
+      })
+      .addCase(loadPlayerGames.fulfilled, (state, action) => {
+        if (state.gamesRequestId !== action.meta.requestId || !action.payload) return;
+        state.gamesRequestId = null;
+        state.games = action.payload.games;
+        state.invites = action.payload.invites;
+        state.gamesStatus = 'ready';
+      })
+      .addCase(loadPlayerGames.rejected, (state, action) => {
+        if (state.gamesRequestId !== action.meta.requestId) return;
+        state.gamesRequestId = null;
+        if (state.gamesStatus !== 'ready') state.gamesStatus = 'error';
+      });
   },
 });
 
@@ -189,8 +209,6 @@ export const {
   setPlayerInfo,
   setAuthorizationToken,
   setPlayerLoading,
-  setPlayerGames,
-  setPlayerInvites,
   resetPlayer
 } = PlayerSlice.actions;
 
@@ -199,6 +217,7 @@ export const selectPlayerLoading = (state: RootState) => state.player.loading;
 export const selectPlayerExt = (state: RootState): string => state.player.ext;
 export const selectPlayerUsername = (state: RootState): string => state.player.username;
 export const selectPlayerSettings = (state: RootState): PlayerSettings | null => state.player.settings;
+export const selectPlayerGamesStatus = (state: RootState) => state.player.gamesStatus;
 export const selectPlayerGames = (state: RootState): GameBrief[] => state.player.games;
 export const selectPlayerInvites = (state: RootState): GameInvites[] => state.player.invites;
 export const selectAuthorization = (state: RootState): string => state.player.token;

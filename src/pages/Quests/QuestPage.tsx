@@ -1,12 +1,15 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import GameResourcePrompt from '@/components/GameResourcePrompt';
 import Icon from '@/components/icons/Icon';
 import { useNotifications } from '@/context/NotificationContext';
 import { useApi } from '@/hooks/useApi';
+import { loadCurrentGameQuests, selectSelectedGameExt } from '@/reducers/CurrentGameSlice';
 import { selectAuthorization } from '@/reducers/PlayerSlice';
-import { useAppSelector } from '@/store';
-import { QuestTaskType, type Quest, type QuestTask } from '@/types/quest';
+import { useAppDispatch, useAppSelector } from '@/store';
+import { QuestTaskType, type Quest, type QuestPageData, type QuestTask } from '@/types/quest';
 import { api } from '@/utils/api';
+import { captureGameRequestScope, gamePath } from '@/utils/gameApi';
 import Divider from '@lib/Divider';
 import { NumericInputInline } from '@lib/Inputs/NumericInputInline';
 import LoadingLabel from '@lib/LoadingLabel';
@@ -18,6 +21,7 @@ import { RecordFeed } from '@/pages/Records/RecordFeed';
 export const QuestPage = () => {
   const { ext } = useParams();
   const navigate = useNavigate();
+  const dispatch = useAppDispatch();
   const newQuest = ext ? false : true;
 
   const [quest, setQuest] = useState<Quest | null>(newQuest ? {} as Quest : null);
@@ -26,7 +30,10 @@ export const QuestPage = () => {
   const [finishQuest, setFinishQuest] = useState<boolean>(false);
 
   const auth = useAppSelector(selectAuthorization);
-  const { data, loading, error } = useApi.get(`/quest/${ext}`, auth, [], newQuest);
+  const gameExt = useAppSelector(selectSelectedGameExt);
+  const endpoint = gamePath(gameExt, `/quest/${encodeURIComponent(ext ?? '')}`);
+  const { data, loading, error, refetch } = useApi.get<QuestPageData>(endpoint, auth, [gameExt, ext], newQuest);
+  const errorPage = <p>Данные недоступны</p>;
 
   const { addNotification } = useNotifications();
 
@@ -47,10 +54,13 @@ export const QuestPage = () => {
   };
 
   const saveTasks = async () => {
-    if (quest == null) return
+    if (!quest || !ext) return;
 
-    const { data, error, status } = await api.patch(`/quest/tasks`, auth, {"questExt": quest.ext, "tasks": tasks});
-    if (status === 200) {
+    const isCurrentGameRequest = captureGameRequestScope();
+    const taskUpdates = tasks.map(({ id, current }) => ({ id, current }));
+    const { data, error, status } = await api.patch<QuestTask[]>(`${endpoint}/tasks`, auth, { tasks: taskUpdates });
+    if (!isCurrentGameRequest()) return;
+    if (status === 200 && data) {
       addNotification("Задачи обновлены", 'success');
       setTasks(data);
     } else {
@@ -60,12 +70,17 @@ export const QuestPage = () => {
   };
 
   const handleCompleteQuest = async (successful: boolean) => {
-    if (quest == null) return
+    if (!quest || !ext) return;
 
-    const { error, status } = await api.patch(`/quest/${ext}/${successful ? 'complete' : 'fail'}`, auth, null);
+    const isCurrentGameRequest = captureGameRequestScope();
+    const { error, status } = await api.patch(`${endpoint}/${successful ? 'complete' : 'fail'}`, auth, null);
+    if (!isCurrentGameRequest()) return;
     if (status === 200) {
       addNotification("Квест завершён", 'success');
-      navigate(0);
+      setFinishQuest(false);
+      setEditingTasks(false);
+      refetch();
+      void dispatch(loadCurrentGameQuests({ auth, gameExt }));
     } else {
       var errorMessage = error ? `Ошибка: ${error.message}` : `Неизвестная ошибка (код ${status})`
       addNotification(errorMessage, 'error');
@@ -99,7 +114,9 @@ export const QuestPage = () => {
       {loading ? (
         <LoadingLabel />
       ) : error || !quest ? (
-        <p>Данные недоступны</p>
+        ext && error?.status === 404 ? (
+          <GameResourcePrompt type='quest' ext={ext}>{errorPage}</GameResourcePrompt>
+        ) : errorPage
       ) : (
         <div className='flex flex-col gap-4'>
           <div className='flex justify-between'>
