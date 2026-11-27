@@ -1,5 +1,6 @@
 import { defineConfig, loadEnv, type ProxyOptions } from 'vite'
-import react from '@vitejs/plugin-react'
+import react, { reactCompilerPreset } from '@vitejs/plugin-react'
+import babel from '@rolldown/plugin-babel'
 import tailwindcss from '@tailwindcss/vite'
 import mkcert from 'vite-plugin-mkcert'
 import { VitePWA } from 'vite-plugin-pwa'
@@ -26,11 +27,8 @@ export default defineConfig(({ mode }) => ({
     proxy: devImageProxy(mode),
   },
   plugins: [
-    react({
-      babel: {
-        plugins: [['babel-plugin-react-compiler']],
-      },
-    }),
+    react(),
+    babel({ presets: [reactCompilerPreset()] }),
     tailwindcss(),
     mkcert(),
     VitePWA({
@@ -88,9 +86,9 @@ export default defineConfig(({ mode }) => ({
   resolve: {
     dedupe: ['react', 'react-dom', 'react-redux'],
     alias: {
-      '@': path.resolve(__dirname, './src'),
+      '@': path.resolve(import.meta.dirname, './src'),
       // '@components': path.resolve(__dirname, './src/components'),
-      '@lib': path.resolve(__dirname, './src/components/lib'),
+      '@lib': path.resolve(import.meta.dirname, './src/components/lib'),
       // '@types': path.resolve(__dirname, './src/types'),
       // '@styles': path.resolve(__dirname, './src/styles'),
       // '@reducers': path.resolve(__dirname, './src/reducers'),
