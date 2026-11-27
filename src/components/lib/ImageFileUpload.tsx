@@ -76,6 +76,7 @@ export const ImageFileUpload = ({ gameExt, entityType, entityExt, onUploaded }: 
 
     if (response.error) {
       addNotification(response.error.data?.fields?.file ?? response.error.message, 'error');
+      await dispatch(loadCurrentGameImageQuota({ auth, gameExt }));
       return;
     }
 
