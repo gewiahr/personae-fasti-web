@@ -34,7 +34,6 @@ const GameEditor = ({ ext, keepLocation }: { ext?: string; keepLocation: boolean
   const auth = useAppSelector(selectAuthorization);
   const playerExt = useAppSelector(selectPlayerExt);
   const selectedGameExt = useAppSelector(selectSelectedGameExt);
-  const [dismissed, setDismissed] = useState(false);
 
   const { addNotification } = useNotifications();
 
@@ -207,8 +206,7 @@ const GameEditor = ({ ext, keepLocation }: { ext?: string; keepLocation: boolean
   };
 
   if (ext && ext !== selectedGameExt && pageData?.ext === ext) {
-    if (dismissed) return <p className="layout-page">Данные игры не открыты</p>;
-    return <ChangeGamePrompt gameExt={ext} title={pageData.title} onCancel={() => setDismissed(true)} />;
+    return <ChangeGamePrompt gameExt={ext} title={pageData.title} onCancel={() => navigate('/settings')} />;
   }
 
   return (
