@@ -1,7 +1,7 @@
 import GameResourcePrompt from "@/components/GameResourcePrompt";
 import Icon from "@/components/icons/Icon";
-import { useNotifications } from "@/context/NotificationContext";
-import { useApi } from "@/hooks/useApi";
+import { useNotifications } from "@/context/useNotifications";
+import { useApiGet } from "@/hooks/useApi";
 import { loadCurrentGameQuests, selectCurrentGameSuggestions, selectSelectedGameExt } from "@/reducers/CurrentGameSlice";
 import { selectAuthorization } from "@/reducers/PlayerSlice";
 import { useAppDispatch, useAppSelector } from "@/store";
@@ -17,10 +17,16 @@ import { MarkdownInput } from "@lib/Inputs/MarkdownInput";
 import { SelectInput } from "@lib/Inputs/SelectInput";
 import LoadingLabel from "@lib/LoadingLabel";
 import SubmitButton from "@lib/SubmitButton";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 
 const QuestEditPage = () => {
+  const { ext } = useParams();
+  const gameExt = useAppSelector(selectSelectedGameExt);
+  return <QuestEditor key={`${gameExt}:${ext ?? 'new'}`} />;
+};
+
+const QuestEditor = () => {
   const { ext } = useParams();
   const newQuest = !ext;
   const navigate = useNavigate();
@@ -30,26 +36,20 @@ const QuestEditPage = () => {
   const gameExt = useAppSelector(selectSelectedGameExt);
   const suggestions = useAppSelector(selectCurrentGameSuggestions);
 
-  const [quest, setQuest] = useState<Quest | null>(newQuest ? {} as Quest : null);
-  const [tasks, setTasks] = useState<QuestTask[]>([]);
+  const [questDraft, setQuest] = useState<Quest | null>(null);
+  const [tasksDraft, setTasks] = useState<QuestTask[] | null>(null);
 
   const endpoint = gamePath(gameExt, ext ? `/quest/${encodeURIComponent(ext)}` : '/quest');
-  const { data: questData, loading, error, refetch } = useApi.get<QuestPageData>(endpoint, auth, [gameExt, ext], newQuest);
+  const { data: questData, loading, error, refetch } = useApiGet<QuestPageData>(endpoint, auth, [gameExt, ext], newQuest);
+  const quest = questDraft ?? questData?.quest ?? (newQuest ? {} as Quest : null);
+  const tasks = tasksDraft ?? (questData ? [...questData.tasks].sort((a, b) => a.id - b.id) : []);
   const errorPage = <p>Данные недоступны</p>;
 
   const { addNotification } = useNotifications();
 
-  useEffect(() => {
-    if (!questData || !questData.quest) return;
-    if (!suggestions) return;
-
-    setQuest(questData.quest);
-    setTasks([...questData.tasks].sort((a, b) => a.id - b.id));
-  }, [questData, suggestions]);
-
   const handleFieldChange = (value: unknown, field?: string) => {
     if (!field) return;
-    setQuest(prev => prev ? { ...prev, [field]: value } as Quest : null);
+    if (quest) setQuest({ ...quest, [field]: value } as Quest);
   };
 
   const addTask = () => {
@@ -59,17 +59,17 @@ const QuestEditPage = () => {
 
   const deleteTask = (removeIndex: number) => {
     if (!quest) return;
-    setTasks(prev => prev.filter((_, i) => i !== removeIndex));
+    setTasks(tasks.filter((_, i) => i !== removeIndex));
   };
 
   const handleTasksChange = (value: unknown, field?: string, index?: number) => {
     if (!field || !tasks) return;
-    setTasks(prev =>
-      prev ? prev.map((task, i) =>
+    setTasks(
+      tasks.map((task, i) =>
         i === index
           ? { ...task, [field]: value } as QuestTask
           : task
-      ) : []
+      )
     );
   };
 
@@ -97,6 +97,8 @@ const QuestEditPage = () => {
     if (!isCurrentGameRequest()) return;
     if (status === 200) {
       addNotification("Выполнение квеста отменено", 'success');
+      setQuest(null);
+      setTasks(null);
       refetch();
       void dispatch(loadCurrentGameQuests({ auth, gameExt }));
     } else {

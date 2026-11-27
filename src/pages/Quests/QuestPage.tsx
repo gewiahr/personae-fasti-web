@@ -1,9 +1,9 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import GameResourcePrompt from '@/components/GameResourcePrompt';
 import Icon from '@/components/icons/Icon';
-import { useNotifications } from '@/context/NotificationContext';
-import { useApi } from '@/hooks/useApi';
+import { useNotifications } from '@/context/useNotifications';
+import { useApiGet } from '@/hooks/useApi';
 import { loadCurrentGameQuests, selectSelectedGameExt } from '@/reducers/CurrentGameSlice';
 import { selectAuthorization } from '@/reducers/PlayerSlice';
 import { useAppDispatch, useAppSelector } from '@/store';
@@ -20,29 +20,29 @@ import { RecordFeed } from '@/pages/Records/RecordFeed';
 
 export const QuestPage = () => {
   const { ext } = useParams();
+  const gameExt = useAppSelector(selectSelectedGameExt);
+  return <QuestDetails key={`${gameExt}:${ext ?? ''}`} />;
+};
+
+const QuestDetails = () => {
+  const { ext } = useParams();
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
   const newQuest = ext ? false : true;
 
-  const [quest, setQuest] = useState<Quest | null>(newQuest ? {} as Quest : null);
-  const [tasks, setTasks] = useState<QuestTask[]>([]);
+  const [tasksDraft, setTasks] = useState<QuestTask[] | null>(null);
   const [isEditingTasks, setEditingTasks] = useState<boolean>(false);
   const [finishQuest, setFinishQuest] = useState<boolean>(false);
 
   const auth = useAppSelector(selectAuthorization);
   const gameExt = useAppSelector(selectSelectedGameExt);
   const endpoint = gamePath(gameExt, `/quest/${encodeURIComponent(ext ?? '')}`);
-  const { data, loading, error, refetch } = useApi.get<QuestPageData>(endpoint, auth, [gameExt, ext], newQuest);
+  const { data, loading, error, refetch } = useApiGet<QuestPageData>(endpoint, auth, [gameExt, ext], newQuest);
+  const quest = data?.quest ?? (newQuest ? {} as Quest : null);
+  const tasks = tasksDraft ?? data?.tasks ?? [];
   const errorPage = <p>Данные недоступны</p>;
 
   const { addNotification } = useNotifications();
-
-  useEffect(() => {
-    if (data) {
-      setQuest(data.quest);
-      setTasks(data.tasks);
-    };
-  }, [data]);
 
   const openEditing = () => {
     navigate(`/quests/${ext}/edit`);
@@ -64,7 +64,7 @@ export const QuestPage = () => {
       addNotification("Задачи обновлены", 'success');
       setTasks(data);
     } else {
-      var errorMessage = error ? `Ошибка: ${error.message}` : `Неизвестная ошибка (код ${status})`
+      const errorMessage = error ? `Ошибка: ${error.message}` : `Неизвестная ошибка (код ${status})`
       addNotification(errorMessage, 'error');
     }
   };
@@ -79,33 +79,34 @@ export const QuestPage = () => {
       addNotification("Квест завершён", 'success');
       setFinishQuest(false);
       setEditingTasks(false);
+      setTasks(null);
       refetch();
       void dispatch(loadCurrentGameQuests({ auth, gameExt }));
     } else {
-      var errorMessage = error ? `Ошибка: ${error.message}` : `Неизвестная ошибка (код ${status})`
+      const errorMessage = error ? `Ошибка: ${error.message}` : `Неизвестная ошибка (код ${status})`
       addNotification(errorMessage, 'error');
     }
   }
 
-  const handleTasksChange = (value: any, field?: string, index?: number) => {
+  const handleTasksChange = (value: number, field?: string, index?: number) => {
     if (!field || !tasks) return
-    setTasks(prev => 
-      prev ? prev.map((task, i) => 
+    setTasks(
+      tasks.map((task, i) =>
         i === index 
           ? { ...task, [field]: value } 
           : task
-      ) : []
+      )
     );
   };
 
-  const handleToggleTasksChange = (value: any, field?: string, index?: number) => {
+  const handleToggleTasksChange = (value: boolean, field?: string, index?: number) => {
     if (!field || !tasks) return
-    setTasks(prev => 
-      prev ? prev.map((task, i) => 
+    setTasks(
+      tasks.map((task, i) =>
         i === index 
           ? { ...task, [field]: value ? 1 : 0 } 
           : task
-      ) : []
+      )
     );
   };
 

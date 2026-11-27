@@ -1,5 +1,5 @@
 import React from 'react';
-import { useNotifications } from '../../context/NotificationContext';
+import { useNotifications } from '../../context/useNotifications';
 import { FiCheck, FiAlertTriangle, FiInfo, FiX, FiAlertCircle } from 'react-icons/fi';
 
 const NotificationPopup: React.FC = () => {

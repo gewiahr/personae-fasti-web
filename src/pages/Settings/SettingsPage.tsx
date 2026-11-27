@@ -1,4 +1,4 @@
-import { useNotifications } from "@/context/NotificationContext";
+import { useNotifications } from "@/context/useNotifications";
 import { selectCurrentGame, changeCurrentGame, startNewSession } from "@/reducers/CurrentGameSlice";
 import { selectAuthorization, selectPlayerGames, selectPlayerExt } from "@/reducers/PlayerSlice";
 import { useAppDispatch, useAppSelector } from "@/store";
@@ -7,6 +7,7 @@ import ConfirmButton from "@lib/ConfirmButton";
 import { SelectInput } from "@lib/Inputs/SelectInput";
 import SubmitButton from "@lib/SubmitButton";
 import { captureGameRequestScope } from "@/utils/gameApi";
+import { errorMessage } from "@/utils/errorMessage";
 import { useNavigate } from "react-router-dom";
 
 
@@ -24,8 +25,8 @@ const SettingsPage = () => {
   const handleChangeCurrentGame = (value: string) => {
     dispatch(changeCurrentGame({ auth, gameExt: value }))
       .unwrap()
-      .catch((e: any) => {
-        addNotification(e.message, 'error');
+      .catch((e: unknown) => {
+        addNotification(errorMessage(e), 'error');
       });
   };
 
@@ -37,9 +38,9 @@ const SettingsPage = () => {
       .then(() => {
         if (!isCurrent()) return;
         addNotification('Началась новая сессия', 'success');
-      }).catch((e: any) => {
+      }).catch((e: unknown) => {
         if (!isCurrent()) return;
-        addNotification(e.message, 'error');
+        addNotification(errorMessage(e), 'error');
       });
   };
 
@@ -58,7 +59,7 @@ const SettingsPage = () => {
                   filter((pg) => pg.ext != game.ext).
                   map((pg) => { return { key: pg.ext, value: pg.title } }) || []}
                 value={game.title}
-                entityEdit={{ handleFieldChange: handleChangeCurrentGame }}
+                entityEdit={{ handleFieldChange: (value) => handleChangeCurrentGame(String(value)) }}
 
               /> :
               <h2 className='text-xl'>{game.title}</h2>}

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNotifications } from '@/context/NotificationContext';
+import { useNotifications } from '@/context/useNotifications';
 import { captureGameRequestScope } from '@/utils/gameApi';
 import { LuChevronDown } from 'react-icons/lu';
 import { selectCurrentGame, postNewRecord } from '@/reducers/CurrentGameSlice';
@@ -81,7 +81,7 @@ export const RecordInput = () => {
               options={quests.map((quest) => ({ key: quest.ext, value: quest.name }))}
               label="Связанный квест"
               setKey={questExt}
-              entityEdit={{ handleFieldChange: (value) => setQuestExt(value) }}
+              entityEdit={{ handleFieldChange: (value) => setQuestExt(String(value)) }}
               nullable={true}
             />
           )}

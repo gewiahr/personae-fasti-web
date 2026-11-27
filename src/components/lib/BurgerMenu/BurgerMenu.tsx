@@ -10,7 +10,7 @@ export const BurgerMenu = ({ items, setClose }: BurgerMenuProps) => {
   const [menuItems, setMenuItems] = useState(items);
 
   const itemOnChange = (item: BurgerMenuItemCategory) => {
-    var newMenuItems = menuItems.map((el) => el.name === item.name && 'open' in el ? { ...el, open: !el.open } : el);
+    const newMenuItems = menuItems.map((el) => el.name === item.name && 'open' in el ? { ...el, open: !el.open } : el);
     setMenuItems(newMenuItems);
   }
 

@@ -107,7 +107,7 @@ export const BurgerMenuItemCategoryFoldable = ({ item, itemOnChange, setClose } 
   const [foldableItem, setFoldableItem] = useState<BurgerMenuItemCategory>(item);
 
   const openFoldable = () => {
-    var changedItem : BurgerMenuItemCategory = {...item, open: !item.open}
+    const changedItem : BurgerMenuItemCategory = {...item, open: !item.open}
     itemOnChange(changedItem)
     setFoldableItem(changedItem);
   };

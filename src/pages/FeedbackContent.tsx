@@ -5,7 +5,7 @@ import { api } from "../utils/api";
 import { selectAuthorization } from "../reducers/PlayerSlice";
 import { selectCurrentGameInfo } from '@/reducers/CurrentGameSlice';
 import { useAppSelector } from "../store";
-import { useNotifications } from "../context/NotificationContext";
+import { useNotifications } from "../context/useNotifications";
 
 type FeedbackContent = {
   closeContent: () => void;

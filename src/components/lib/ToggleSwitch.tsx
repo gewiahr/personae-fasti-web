@@ -5,7 +5,7 @@ interface ToggleSwitchProps {
   label: string;
   labelPosition?: 'left' | 'right';
   setValue?: boolean;
-  entityEdit?: EntityEdit;
+  entityEdit?: EntityEdit<boolean>;
   className?: string;
 }
 

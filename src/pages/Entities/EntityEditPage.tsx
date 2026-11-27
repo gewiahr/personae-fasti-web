@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import GameResourcePrompt from '@/components/GameResourcePrompt';
-import { useApi } from '@/hooks/useApi';
+import { useApiGet } from '@/hooks/useApi';
 import { selectCurrentGameSuggestions, selectCurrentGameInfo, selectSelectedGameExt } from '@/reducers/CurrentGameSlice';
 import { selectAuthorization, selectPlayerExt } from '@/reducers/PlayerSlice';
 import { useAppSelector } from '@/store';
@@ -16,12 +16,19 @@ import { SelectInput } from '@lib/Inputs/SelectInput';
 import LoadingLabel from '@lib/LoadingLabel';
 import SubmitButton from '@lib/SubmitButton';
 import { ToggleSwitch } from '@lib/ToggleSwitch';
-import { useEntityContext } from './EntityLayout';
+import { useEntityContext } from './entityContext';
 import type { EntityMetaDataTypeMap } from '@/types/entities';
-import { useNotifications } from '@/context/NotificationContext';
+import { useNotifications } from '@/context/useNotifications';
 import { ENTITY_FIELD_LIMITS, validateEntityFields, type ValidationErrors } from '@/utils/validation';
 
 const EntityEditPage = () => {
+  const { ext } = useParams();
+  const gameExt = useAppSelector(selectSelectedGameExt);
+  const { entityType } = useEntityContext();
+  return <EntityEditor key={`${gameExt}:${entityType}:${ext ?? 'new'}`} />;
+};
+
+const EntityEditor = () => {
   const { ext } = useParams();
   const navigate = useNavigate();
   const { entityType, metaData } = useEntityContext();
@@ -36,13 +43,15 @@ const EntityEditPage = () => {
   const game = useAppSelector(selectCurrentGameInfo);
   const { addNotification } = useNotifications();
   
-  const [entity, setEntity] = useState<EntityModel | null>(newEntity ? {} as EntityModel : null);
+  const [entityDraft, setEntity] = useState<EntityModel | null>(null);
   const resourcePath = ext ? `/${metaData.EntityType}/${encodeURIComponent(ext)}` : `/${metaData.EntityType}`;
   const endpoint = gamePath(gameExt, resourcePath);
-  const { data: pageData, loading, error } = useApi.get<Partial<Record<typeof metaData.EntityType, EntityModel>>>(
+  const { data: pageData, loading, error } = useApiGet<Partial<Record<typeof metaData.EntityType, EntityModel>>>(
     endpoint, auth, [gameExt, metaData.EntityType, ext], newEntity,
   );
-  const [hidden, setHidden] = useState<boolean>(entity && entity?.hidden || false);
+  const entity = entityDraft ?? pageData?.[metaData.EntityType] ?? (newEntity ? {} as EntityModel : null);
+  const [hiddenDraft, setHidden] = useState<boolean | null>(null);
+  const hidden = hiddenDraft ?? entity?.hidden ?? false;
   const [validationErrors, setValidationErrors] = useState<ValidationErrors>({});
   const errorPage = <p>Данные недоступны</p>;
 
@@ -51,15 +60,6 @@ const EntityEditPage = () => {
     .filter((suggestion) => suggestion.ext !== entity?.ext)
     .map((suggestion) => ({ key: suggestion.ext, value: suggestion.name }))
     .sort((a, b) => a.value.localeCompare(b.value));
-
-  // Sync data to state
-  useEffect(() => {
-    const loadedEntity = pageData?.[metaData.EntityType];
-    if (loadedEntity && suggestionData) {
-      setEntity(loadedEntity);
-      setHidden(loadedEntity.hidden);
-    }
-  }, [pageData, suggestionData, metaData]);
 
   const handleFieldChange = (value: string, field?: string) => {
     if (!field) return
@@ -150,8 +150,8 @@ const EntityEditPage = () => {
               key={"locationedit_parentselect"}
               options={parentLocationOptions}
               label='Находится в' 
-              setKey={entity && 'parentExt' in entity ? entity.parentExt : ''}
-              entityEdit={{ fieldName: 'parentExt', handleFieldChange }}
+              setKey={entity && 'parentExt' in entity && typeof entity.parentExt === 'string' ? entity.parentExt : ''}
+              entityEdit={{ fieldName: 'parentExt', handleFieldChange: (value, field) => handleFieldChange(String(value), field) }}
               error={validationErrors.parentExt}
               nullable={true}/>
           </div>

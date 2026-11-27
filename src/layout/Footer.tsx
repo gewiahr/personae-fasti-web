@@ -1,9 +1,9 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { LuClipboardPen, LuFileUser } from 'react-icons/lu';
 import { Modal } from '../components/lib/Modal';
 import AttributionsContent from '../pages/AttributionsContent';
 //import UpdatesContent from '../pages/UpdatesContent';
-import FeedbackContent from '../pages/FeedbackContent';
+const FeedbackContent = lazy(() => import('../pages/FeedbackContent'));
 
 const Footer = () => {
   //const [updatesModal, setUpdatesModal] = useState<boolean>(false);
@@ -33,7 +33,9 @@ const Footer = () => {
       </Modal>}  */}
 
       {feedbackModal && <Modal title='Обратная связь' onClose={() => setFeedbackModal(false)} >
-        <FeedbackContent closeContent={() => setFeedbackModal(false)}/>
+        <Suspense fallback={<p>Данные загружаются...</p>}>
+          <FeedbackContent closeContent={() => setFeedbackModal(false)}/>
+        </Suspense>
       </Modal>}
 
       {attributionsModal && <Modal title='Источники' onClose={() => setAttributionsModal(false)} >

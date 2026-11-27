@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNotifications } from '@/context/NotificationContext';
+import { useNotifications } from '@/context/useNotifications';
 import { selectCurrentGameQuests, editRecord, deleteRecord } from '@/reducers/CurrentGameSlice';
 import { selectAuthorization, selectPlayerExt } from '@/reducers/PlayerSlice';
 import { captureGameRequestScope } from '@/utils/gameApi';
@@ -134,7 +134,7 @@ export const RecordEdit = ({
           options={quests.map((quest) => { return { key: quest.ext, value: quest.name } })}
           label='Связанный квест'
           setKey={editedRecord.questExt}
-          entityEdit={{ handleFieldChange: handleQuestExtChange }}
+          entityEdit={{ handleFieldChange: (value) => handleQuestExtChange(String(value)) }}
           nullable={true}
         />
       </div>}

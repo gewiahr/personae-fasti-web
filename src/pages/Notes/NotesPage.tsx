@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNotifications } from "@/context/NotificationContext";
+import { useNotifications } from "@/context/useNotifications";
 import { selectCurrentGameSuggestions } from "@/reducers/CurrentGameSlice";
 import { selectAuthorization } from "@/reducers/PlayerSlice";
 import { useAppSelector } from "@/store";

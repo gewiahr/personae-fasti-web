@@ -1,12 +1,16 @@
 import { $createMentionNode, $isMentionNode } from "@lib/Inputs/Mentions/MentionNode";
 import { EDITOR_TOKEN_REGEX, escapeMarkdownText, unescapeMarkdownText } from "@lib/markdownGrammar";
-import { $getRoot, $createTextNode, $createParagraphNode, $isTextNode } from "lexical";
+import { $getRoot, $createTextNode, $createParagraphNode, $isElementNode, $isTextNode } from "lexical";
 
 export function serializeEditorState(): string {
   const lines: string[] = [];
-  $getRoot().getChildren().forEach((paragraph: any) => {
+  $getRoot().getChildren().forEach((paragraph) => {
     let line = "";
-    paragraph.getChildren?.().forEach((child: any) => {
+    if (!$isElementNode(paragraph)) {
+      lines.push(line);
+      return;
+    }
+    paragraph.getChildren().forEach((child) => {
       if ($isTextNode(child)) {
         let text = escapeMarkdownText(child.getTextContent());
         const bold = child.hasFormat("bold");

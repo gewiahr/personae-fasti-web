@@ -1,12 +1,14 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAppDispatch, useAppSelector } from '@/store';
 import { resetPlayer, selectAuthorization, selectPlayerGames } from '@/reducers/PlayerSlice';
 import { changeCurrentGame, resetCurrentGame } from '@/reducers/CurrentGameSlice';
-import GameCreateEditPage from '@/pages/Games/GameCreateEditPage';
+import { LoadingPage } from '@/pages/LoadingPage';
 import GameInvitesBlock from '@/components/GameInvitesBlock';
 import { SelectInput } from '@lib/Inputs/SelectInput';
 import SubmitButton from '@lib/SubmitButton';
+
+const GameCreateEditPage = lazy(() => import('@/pages/Games/GameCreateEditPage'));
 
 const AuthGateNoGame = () => {
   const dispatch = useAppDispatch();
@@ -32,7 +34,9 @@ const AuthGateNoGame = () => {
     return (
       <div className="layout-main w-full">
         <main className="grow p-2">
-          <GameCreateEditPage keepLocation />
+          <Suspense fallback={<LoadingPage />}>
+            <GameCreateEditPage keepLocation />
+          </Suspense>
           <SubmitButton onClick={() => setCreating(false)}>Назад</SubmitButton>
         </main>
       </div>
@@ -50,7 +54,7 @@ const AuthGateNoGame = () => {
               label="Игра"
               options={games.map((game) => ({ key: game.ext, value: game.title }))}
               setKey={selectedGame?.ext}
-              entityEdit={{ handleFieldChange: setSelectedGameExt }}
+              entityEdit={{ handleFieldChange: (value) => setSelectedGameExt(String(value)) }}
             />
             <SubmitButton disabled={!selectedGame} onClick={enterGame}>Войти</SubmitButton>
           </>

@@ -1,4 +1,4 @@
-import { useState, useId } from 'react';
+import { useId } from 'react';
 import type { NumericInputProps } from './InputProps';
 
 type NumericInputInlineComponentProps = NumericInputProps & {
@@ -6,7 +6,6 @@ type NumericInputInlineComponentProps = NumericInputProps & {
 };
 
 export const NumericInputInline: React.FC<NumericInputInlineComponentProps> = ({ value = 0, entityEdit, className = '' }) => {
-  const [_, setIsFocused] = useState(false);
   const id = useId();
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -34,8 +33,6 @@ export const NumericInputInline: React.FC<NumericInputInlineComponentProps> = ({
           id={id}
           type='number'
           className={`w-12 text-center border-none focus:ring-0 focus:outline-none bg-transparent`}
-          onFocus={() => setIsFocused(true)}
-          onBlur={() => setIsFocused(false)}
           onChange={handleChange}
           value={value}
         />

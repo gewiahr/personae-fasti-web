@@ -1,5 +1,5 @@
 import GameResourcePrompt from "@/components/GameResourcePrompt";
-import { useApi } from "@/hooks/useApi";
+import { useApiGet } from "@/hooks/useApi";
 import useImage from "@/hooks/useImage";
 import { RecordFeed } from "@/pages/Records/RecordFeed";
 import { selectSelectedGameExt } from "@/reducers/CurrentGameSlice";
@@ -14,13 +14,13 @@ import SubmitButton from "@lib/SubmitButton";
 import { useParams, useNavigate } from "react-router-dom";
 import { ErrorPage } from "../ErrorPage";
 import { LoadingPage } from "../LoadingPage";
-import { useEntityContext } from "./EntityLayout";
+import { useEntityContext } from "./entityContext";
 
 export const EntityPage = () => {
   const { ext } = useParams();
   const navigate = useNavigate();
-  const { entityType, metaData } = useEntityContext();
-  type EntityModel = EntityMetaDataTypeMap[typeof entityType]['page'];
+  const { metaData } = useEntityContext();
+  type EntityModel = EntityMetaDataTypeMap[keyof EntityMetaDataTypeMap]['page'];
   type EntityPageData = Partial<Record<EntityType, EntityModel>> & {
     records: GameRecord[];
     parent?: LocationBrief | null;
@@ -30,7 +30,7 @@ export const EntityPage = () => {
   const auth = useAppSelector(selectAuthorization);
   const gameExt = useAppSelector(selectSelectedGameExt);
   const resourcePath = `/${metaData.EntityType}/${encodeURIComponent(ext ?? "")}`;
-  const { data, loading, error } = useApi.get<EntityPageData>(
+  const { data, loading, error } = useApiGet<EntityPageData>(
     gamePath(gameExt, resourcePath), auth, [gameExt, metaData.EntityType, ext], !ext,
   );
   const entity = data?.[metaData.EntityType];

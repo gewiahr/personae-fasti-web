@@ -53,8 +53,6 @@ export const loginToken = createAsyncThunk(
         appThunk.dispatch(setAuthorizationToken(data.authorization));
         window.localStorage.setItem('auth', data.authorization);
       }
-    } catch (e: any) {
-      throw e;
     } finally {
       appThunk.dispatch(setPlayerLoading(false));
     }
@@ -74,8 +72,6 @@ export const loginWeb = createAsyncThunk(
         appThunk.dispatch(setAuthorizationToken(data.authorization));
         window.localStorage.setItem('auth', data.authorization);
       }
-    } catch (e: any) {
-      throw e;
     } finally {
       appThunk.dispatch(setPlayerLoading(false));
     }
@@ -94,8 +90,6 @@ export const loginTG = createAsyncThunk(
         appThunk.dispatch(setAuthorizationToken(data.authorization));
         window.localStorage.setItem('auth', data.authorization);
       }
-    } catch (e: any) {
-      throw e;
     } finally {
       appThunk.dispatch(setPlayerLoading(false));
     }
@@ -114,8 +108,6 @@ export const signup = createAsyncThunk(
         appThunk.dispatch(setAuthorizationToken(data.authorization));
         window.localStorage.setItem('auth', data.authorization);
       }
-    } catch (e: any) {
-      throw e;
     } finally {
       appThunk.dispatch(setPlayerLoading(false));
     }

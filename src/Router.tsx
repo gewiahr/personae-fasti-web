@@ -1,18 +1,22 @@
 import { Route, Routes } from 'react-router-dom'
-import EntityList from '@/pages/Entities/EntityList'
-import EntityPage from '@/pages/Entities/EntityPage'
-import QuestList from '@/pages/Quests/QuestList'
-import QuestPage from '@/pages/Quests/QuestPage'
-import { RecordPage } from '@/pages/Records/RecordPage'
-import SettingsPage from '@/pages/Settings/SettingsPage'
-import EntityLayout from '@/pages/Entities/EntityLayout'
-import EntityEditPage from '@/pages/Entities/EntityEditPage'
-import QuestEditPage from '@/pages/Quests/QuestEditPage'
-import GameCreateEditPage from '@/pages/Games/GameCreateEditPage'
-import NotesPage from '@/pages/Notes/NotesPage'
+import { lazy, Suspense } from 'react'
+import { LoadingPage } from '@/pages/LoadingPage'
+
+const EntityList = lazy(() => import('@/pages/Entities/EntityList'))
+const EntityPage = lazy(() => import('@/pages/Entities/EntityPage'))
+const QuestList = lazy(() => import('@/pages/Quests/QuestList'))
+const QuestPage = lazy(() => import('@/pages/Quests/QuestPage'))
+const RecordPage = lazy(() => import('@/pages/Records/RecordPage').then(({ RecordPage }) => ({ default: RecordPage })))
+const SettingsPage = lazy(() => import('@/pages/Settings/SettingsPage'))
+const EntityLayout = lazy(() => import('@/pages/Entities/EntityLayout'))
+const EntityEditPage = lazy(() => import('@/pages/Entities/EntityEditPage'))
+const QuestEditPage = lazy(() => import('@/pages/Quests/QuestEditPage'))
+const GameCreateEditPage = lazy(() => import('@/pages/Games/GameCreateEditPage'))
+const NotesPage = lazy(() => import('@/pages/Notes/NotesPage'))
 
 const AppRouter = () => {
   return (
+    <Suspense fallback={<LoadingPage />}>
     <Routes>
         <Route path="/" element={<RecordPage />} />
 
@@ -38,6 +42,7 @@ const AppRouter = () => {
         <Route path="settings" element={<SettingsPage />} />
         <Route path="notes" element={<NotesPage />} />
     </Routes>
+    </Suspense>
   )
 }
 

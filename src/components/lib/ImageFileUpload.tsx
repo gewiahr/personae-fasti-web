@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { FiUpload, FiX } from 'react-icons/fi';
-import { useNotifications } from '@/context/NotificationContext';
+import { useNotifications } from '@/context/useNotifications';
 import { loadCurrentGameImageQuota, selectCurrentGameImageQuota } from '@/reducers/CurrentGameSlice';
 import { selectAuthorization } from '@/reducers/PlayerSlice';
 import { useAppDispatch, useAppSelector } from '@/store';
@@ -8,7 +8,8 @@ import type { EntityImage } from '@/types/image';
 import { api } from '@/utils/api';
 import { captureGameRequestScope, gamePath } from '@/utils/gameApi';
 import SubmitButton from './SubmitButton';
-import StorageQuotaBar, { formatBytes } from './StorageQuotaBar';
+import StorageQuotaBar from './StorageQuotaBar';
+import { formatBytes } from '@/utils/formatBytes';
 
 interface ImageFileUploadProps {
   gameExt: string;

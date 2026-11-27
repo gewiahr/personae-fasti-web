@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useApi } from './useApi';
+import { useApiGet } from './useApi';
 import { useAppSelector } from '../store';
 import { selectAuthorization } from '../reducers/PlayerSlice';
 import type { EntityImage, EntityImageList } from '@/types/image';
@@ -27,7 +27,7 @@ const useImage = ({ gameExt, entityType, entityExt }: UseImageProps) => {
   const [imageResult, setImageResult] = useState<ImageResult | null>(null);
   const auth = useAppSelector(selectAuthorization);
 
-  const { data, error, loading } = useApi.get<EntityImageList>(
+  const { data, error, loading } = useApiGet<EntityImageList>(
     gamePath(gameExt, `/entity/${entityType}/${encodeURIComponent(entityExt)}/images`),
     auth,
     [gameExt, entityType, entityExt],

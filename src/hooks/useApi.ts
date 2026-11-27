@@ -50,50 +50,28 @@ function useApiCore<T>(
   }, [authorization, body, endpoint, key, method, skip]);
 
   useEffect(() => {
-    refetch();
-    return () => controller.current?.abort();
-  }, [refetch]);
+    if (skip) return;
+
+    const activeRequests = controller;
+    const request = new AbortController();
+    controller.current = request;
+    void api.fetch<T>(method, endpoint, authorization, body, false, request.signal)
+      .then(({ data, error, status }) => {
+        if (request.signal.aborted) return;
+        setResult({ key, value: { data: data ?? null, loading: false, error, status } });
+      });
+    return () => activeRequests.current?.abort();
+  }, [authorization, body, endpoint, key, method, skip]);
 
   const value: ApiResult<T> = result?.key === key ? result.value : { data: null, loading: !skip, status: 0 };
   return { ...value, refetch };
 }
 
-export const useApi = {
-  get: <T = any>(
-    endpoint: string, 
-    authorization: string, 
-    deps: any[] = [],
-    skip: boolean = false
-  ) => useApiCore<T>({ method: 'GET', endpoint, body: null, authorization }, skip, deps),
-  
-  post: <T = any>(
-    endpoint: string,
-    authorization: string,
-    body?: any,
-    deps: any[] = [],
-    skip: boolean = false
-  ) => useApiCore<T>({ method: 'POST', endpoint, body, authorization }, skip, deps),
-  
-  put: <T = any>(
-    endpoint: string,
-    authorization: string,
-    body?: any,
-    deps: any[] = [],
-    skip: boolean = false
-  ) => useApiCore<T>({ method: 'PUT', endpoint, body, authorization }, skip, deps),
-  
-  del: <T = any>(
-    endpoint: string,
-    authorization: string,
-    deps: any[] = [],
-    skip: boolean = false
-  ) => useApiCore<T>({ method: 'DELETE', endpoint, body: null, authorization }, skip, deps),
-  
-  patch: <T = any>(
-    endpoint: string,
-    authorization: string,
-    body?: any,
-    deps: any[] = [],
-    skip: boolean = false
-  ) => useApiCore<T>({ method: 'PATCH', endpoint, body, authorization }, skip, deps)
-};
+export function useApiGet<T>(
+  endpoint: string,
+  authorization: string,
+  dependencies: unknown[] = [],
+  skip = false,
+) {
+  return useApiCore<T>({ method: 'GET', endpoint, body: null, authorization }, skip, dependencies);
+}

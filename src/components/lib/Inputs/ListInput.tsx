@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import type { TextInputProps } from './InputProps';
 import { LuTrash } from 'react-icons/lu';
 import Divider from '../Divider';
-import { useNotifications } from '@/context/NotificationContext';
+import { useNotifications } from '@/context/useNotifications';
 
 type ListInputProps = TextInputProps & {
   //listID?: string // for unique keys with multiple inputs
@@ -15,7 +15,7 @@ type ListInputProps = TextInputProps & {
 };
 
 export type ListInputItem = {
-  key: any;
+  key: string | number;
   value: string;
   status?: string;
   onDelete?: () => Promise<boolean>;
@@ -37,7 +37,6 @@ export const ListInput: React.FC<ListInputProps> = ({
   const [state, setState] = useState<'view' | 'add' | 'remove'>('view');
 
   const [addValue, setAddValue] = useState<string>("");
-  const [_, setAddingFocused] = useState<boolean>(false);
   const [removingItem, setRemovingItem] = useState<ListInputItem | null>(null);
 
   const [listItems, setListItems] = useState<ListInputItem[]>(setOptions);
@@ -51,7 +50,6 @@ export const ListInput: React.FC<ListInputProps> = ({
     const handleClickOutside = (event: MouseEvent) => {
       if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
         setIsOpen(false);
-        setAddingFocused(false);
       }
 
       // if (addValue == "") {
@@ -74,7 +72,6 @@ export const ListInput: React.FC<ListInputProps> = ({
       if (inputRef.current) {
         inputRef.current.focus();
       }
-      setAddValue("");
     }
   }, [state]);
 
@@ -87,10 +84,9 @@ export const ListInput: React.FC<ListInputProps> = ({
       addNotification("Введите имя пользователя", 'warning');
       return
     }
-    const newKey = listItems.at(-1);
+    const newKey = crypto.randomUUID();
     setListItems([...listItems, { key: newKey, value: addValue, status: onAddStatus } ]);
     setState('view');
-    setAddingFocused(false);
     setAddValue("");
     const added = await onAdd?.(addValue);
     if (added) setListItems(prevItems => 
@@ -129,8 +125,6 @@ export const ListInput: React.FC<ListInputProps> = ({
             <input
               ref={inputRef}
               className='flex flex-1 outline-0'
-              onFocus={() => setAddingFocused(true)}
-              onBlur={() => setAddingFocused(false)}
               onChange={(e) => setAddValue(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter' && addValue.trim()) handleAdd() }}
               value={addValue}
@@ -162,7 +156,7 @@ export const ListInput: React.FC<ListInputProps> = ({
               Отменить
             </button>
           </div> : <button className='list-input-item list-input-item-add'
-            onClick={() => setState('add')}
+            onClick={() => { setAddValue(''); setState('add'); }}
             // onFocus={() => setContainerFocused(true)}
             // onBlur={() => {
             //   setContainerFocused(false);

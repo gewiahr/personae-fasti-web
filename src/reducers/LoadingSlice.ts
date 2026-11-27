@@ -30,7 +30,7 @@ const LoadingsSlice = createSlice({
     }>) => {
       const { name, status, id } = action.payload
 
-      const key = !!id ? name + id : name;
+      const key = id ? name + id : name;
       state.loadings[key] = status;
     },
     addLoading: (state, action: PayloadAction<string>) => {

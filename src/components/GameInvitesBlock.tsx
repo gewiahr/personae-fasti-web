@@ -1,6 +1,6 @@
 import { LuCheck, LuTrash2 } from 'react-icons/lu';
 
-import { useNotifications } from '@/context/NotificationContext';
+import { useNotifications } from '@/context/useNotifications';
 import {
   loadPlayerGames,
   selectAuthorization,

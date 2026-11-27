@@ -37,14 +37,12 @@ export function MentionComponent({
 }: { nodeKey: string; sid: string; name: string; entityType: string }) {
   const [editor] = useLexicalComposerContext();
   const [isSelected, setSelected, clearSelected] = useLexicalNodeSelection(nodeKey);
-  const [isEditing, setIsEditing] = useState(false);
+  const [isEditing, setIsEditing] = useState(() => pendingAutoEditKeys.has(nodeKey));
   const [isPendingDelete, setIsPendingDelete] = useState(false);
   const [draftName, setDraftName] = useState(name);
   const inputRef = useRef<HTMLInputElement>(null);
   const ignoreBlurRef = useRef(false);
   const metaData = getEntityMetaData(entityType);
-
-  useEffect(() => setDraftName(name), [name]);
 
   useEffect(() => { 
     if (isEditing) { 
@@ -66,10 +64,7 @@ export function MentionComponent({
   }, [draftName, isEditing]);
 
   useEffect(() => {
-  if (pendingAutoEditKeys.has(nodeKey)) {
-    pendingAutoEditKeys.delete(nodeKey);
-    setIsEditing(true);
-  }
+  pendingAutoEditKeys.delete(nodeKey);
 }, [nodeKey]);
 
   useEffect(() => {
@@ -213,6 +208,7 @@ export function MentionComponent({
       (event) => {
         if (!isSelected) return false; // not ours — let it fall through normally
         event?.preventDefault();
+        setDraftName(name);
         setIsEditing(true);
         return true;
       },
@@ -233,6 +229,7 @@ export function MentionComponent({
     handleDeleteKey,
     isPendingDelete,
     isSelected,
+    name,
     nodeKey,
     setSelected,
   ]);
@@ -242,7 +239,7 @@ export function MentionComponent({
       data-mention-key={nodeKey}
       data-icon={metaData?.Icon ?? ""}
       className={`mention-chip ${metaData?.MentionColor.ChipClass ?? ""} ${isSelected ? "mention-chip-selected" : ""} ${isPendingDelete ? "mention-chip-pending-remove" : ""}`}
-      onDoubleClick={(e) => { e.preventDefault(); setIsPendingDelete(false); setIsEditing(true); }}
+      onDoubleClick={(e) => { e.preventDefault(); setIsPendingDelete(false); setDraftName(name); setIsEditing(true); }}
       // onMouseEnter={...} / onMouseLeave={...} — hook your future hover-info popover in here
     >
       {isEditing ? (

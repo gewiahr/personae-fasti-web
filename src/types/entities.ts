@@ -15,20 +15,17 @@ export interface CharBrief extends EntityBrief {
   playerExt: string;
 };
 
-export interface NPCBrief extends EntityBrief {
+export type NPCBrief = EntityBrief;
 
-};
-
-export interface LocationBrief extends EntityBrief {
-};
+export type LocationBrief = EntityBrief;
 
   /* Edit */
 
 
-export interface EntityEdit {
+export interface EntityEdit<T> {
   fieldName?: string;
   arrayIndex?: number;
-  handleFieldChange: (value: any, field?: string, index?: number) => void;
+  handleFieldChange: (value: T, field?: string, index?: number) => void;
 }
 
 export type GameEvent = {
@@ -91,9 +88,7 @@ export interface Char extends Entity {
   playerID: number;
 };
 
-export interface CharCreateUpdate extends EntityCreateUpdate {
-
-}
+export type CharCreateUpdate = EntityCreateUpdate;
 
 export const CharMetaData: EntityMetaData = {
   EntityName: "Герой",
@@ -129,13 +124,9 @@ export const CharMetaData: EntityMetaData = {
   ]
 };
 
-export interface NPC extends Entity {
+export type NPC = Entity;
 
-};
-
-export interface NPCCreateUpdate extends EntityCreateUpdate {
-  
-}
+export type NPCCreateUpdate = EntityCreateUpdate;
 
 export const NPCMetaData: EntityMetaData = {
   EntityName: "Персонаж",

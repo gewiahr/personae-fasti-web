@@ -23,6 +23,15 @@ function devImageProxy(mode: string): Record<string, ProxyOptions> {
 
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => ({
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [{ name: 'editor', test: /node_modules[\\/](?:@lexical[\\/]|lexical[\\/])/ }],
+        },
+      },
+    },
+  },
   server: {
     proxy: devImageProxy(mode),
   },

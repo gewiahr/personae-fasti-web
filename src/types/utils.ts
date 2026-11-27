@@ -1,5 +1,5 @@
 export interface SelectKeyValue {
-  key: any;
+  key: string | number;
   value: string;
 }
 

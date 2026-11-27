@@ -1,4 +1,4 @@
-import { useApi } from "@/hooks/useApi";
+import { useApiGet } from "@/hooks/useApi";
 import { selectCurrentGamePlayers, selectSelectedGameExt } from "@/reducers/CurrentGameSlice";
 import { selectAuthorization, selectPlayerExt } from "@/reducers/PlayerSlice";
 import { useAppSelector } from "@/store";
@@ -8,7 +8,7 @@ import LinkButton from "@lib/LinkButton";
 import { ErrorPage } from "../ErrorPage";
 import { LoadingPage } from "../LoadingPage";
 import EntityCard from "./EntityCard";
-import { useEntityContext } from "./EntityLayout";
+import { useEntityContext } from "./entityContext";
 
 const EntityList = () => {
   const { entityType, metaData } = useEntityContext();
@@ -20,7 +20,7 @@ const EntityList = () => {
   const playerExt = useAppSelector(selectPlayerExt);
   const players = useAppSelector(selectCurrentGamePlayers);
 
-  const { data, loading, error } = useApi.get<Record<string, EntityBriefModel[]>>(
+  const { data, loading, error } = useApiGet<Record<string, EntityBriefModel[]>>(
     gamePath(gameExt, `/${metaData.EntityTypePl}`),
     auth,
     [gameExt, entityType],

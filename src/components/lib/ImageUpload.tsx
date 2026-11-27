@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { FiLink } from 'react-icons/fi';
-import { useNotifications } from '@/context/NotificationContext';
+import { useNotifications } from '@/context/useNotifications';
 import { loadCurrentGameImageQuota } from '@/reducers/CurrentGameSlice';
 import { selectAuthorization } from '@/reducers/PlayerSlice';
 import { useAppDispatch, useAppSelector } from '@/store';
@@ -64,10 +64,9 @@ export const ImageUpload = ({ gameExt, entityType, entityExt }: ImageUploadProps
 
   const entityEndpoint = gamePath(gameExt, `/entity/${entityType}/${encodeURIComponent(entityExt)}`);
 
-  const loadImages = async () => {
+  const fetchImages = async () => {
     const isCurrentGameRequest = captureGameRequestScope();
     const requestId = ++listRequestId.current;
-    setLoading(true);
     const response = await api.get<EntityImageList>(`${entityEndpoint}/images`, auth);
     if (!isCurrentGameRequest() || listRequestId.current !== requestId) return;
     if (response.error) {
@@ -78,11 +77,26 @@ export const ImageUpload = ({ gameExt, entityType, entityExt }: ImageUploadProps
     setLoading(false);
   };
 
-  const loadInitialImages = useEffectEvent(loadImages);
+  const loadImages = () => {
+    setLoading(true);
+    return fetchImages();
+  };
+
+  const applyInitialImages = useEffectEvent((response: Awaited<ReturnType<typeof api.get<EntityImageList>>>, requestId: number, isCurrentGameRequest: () => boolean) => {
+    if (!isCurrentGameRequest() || listRequestId.current !== requestId) return;
+    if (response.error) addNotification(response.error.message, 'error');
+    else setImages(response.data?.images ?? []);
+    setLoading(false);
+  });
   useEffect(() => {
-    void loadInitialImages();
+    const requests = listRequestId;
+    const isCurrentGameRequest = captureGameRequestScope();
+    const requestId = ++requests.current;
+    void api.get<EntityImageList>(`${entityEndpoint}/images`, auth).then((response) => {
+      applyInitialImages(response, requestId, isCurrentGameRequest);
+    });
     return () => {
-      listRequestId.current++;
+      requests.current++;
     };
   }, [entityEndpoint, auth]);
 

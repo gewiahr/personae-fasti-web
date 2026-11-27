@@ -1,12 +1,13 @@
 import { useState, useEffect, useRef } from 'react';
 import type { SelectKeyValue } from '../../../types/utils';
 import Icon from '../../icons/Icon';
-import type { TextInputProps } from './InputProps';
+import type { InputProps } from './InputProps';
 import FloatingLabel from './FloatingLabel';
 
-type SelectInputProps = TextInputProps & {
+type SelectInputProps = InputProps<string | number> & {
+  value?: string;
   options: SelectKeyValue[];
-  setKey?: any;
+  setKey?: string | number;
   nullable?: boolean;
 };
 
@@ -35,11 +36,11 @@ export const SelectInput: React.FC<SelectInputProps> = (
   }, [isOpen]);
 
   if (setKey != null || setKey != undefined) {
-    let foundOptionByKey = options.find((option) => (option.key == setKey));
+    const foundOptionByKey = options.find((option) => (option.key == setKey));
     if (foundOptionByKey) value = foundOptionByKey.value;
   };
 
-  const handleChange = (value: any) => {
+  const handleChange = (value: string | number) => {
     entityEdit?.handleFieldChange(value, entityEdit?.fieldName || "", entityEdit.arrayIndex);
     setIsOpen(false);
   };

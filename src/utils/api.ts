@@ -2,52 +2,52 @@ import { config } from './config';
 import type { ApiResponse, ApiError } from '../types/api';
 
 export const api = {
-  get: async <T = any>(
+  get: async <T = unknown>(
     endpoint: string,
     authorization: string
   ): Promise<ApiResponse<T>> => {
     return makeRequest<T>(endpoint, 'GET', authorization);
   },
 
-  post: async <T = any>(
+  post: async <T = unknown>(
     endpoint: string,
     authorization: string,
-    body: any,
+    body: unknown,
     imageBody?: boolean
   ): Promise<ApiResponse<T>> => {
     return makeRequest<T>(endpoint, 'POST', authorization, body, imageBody);
   },
 
-  put: async <T = any>(
+  put: async <T = unknown>(
     endpoint: string,
     authorization: string,
-    body: any,
+    body: unknown,
     imageBody?: boolean
   ): Promise<ApiResponse<T>> => {
     return makeRequest<T>(endpoint, 'PUT', authorization, body, imageBody);
   },
 
-  patch: async <T = any>(
+  patch: async <T = unknown>(
     endpoint: string,
     authorization: string,
-    body: any,
+    body: unknown,
     imageBody?: boolean
   ): Promise<ApiResponse<T>> => {
     return makeRequest<T>(endpoint, 'PATCH', authorization, body, imageBody);
   },
 
-  delete: async <T = any>(
+  delete: async <T = unknown>(
     endpoint: string,
     authorization: string
   ): Promise<ApiResponse<T>> => {
     return makeRequest<T>(endpoint, 'DELETE', authorization);
   },
 
-  fetch: async <T = any>(
+  fetch: async <T = unknown>(
     method: string,
     endpoint: string,
     authorization: string,
-    body?: any,
+    body?: unknown,
     imageBody?: boolean,
     signal?: AbortSignal,
   ): Promise<ApiResponse<T>> => {
@@ -59,7 +59,7 @@ async function makeRequest<T>(
   endpoint: string,
   method: string,
   authorization: string,
-  body?: any,
+  body?: unknown,
   imageBody: boolean = false,
   signal?: AbortSignal,
 ): Promise<ApiResponse<T>> {
@@ -72,7 +72,7 @@ async function makeRequest<T>(
       method,
       headers,
       signal,
-      body: !body || method == 'GET' ? null : imageBody ? body : JSON.stringify(body),
+      body: !body || method == 'GET' ? null : imageBody && body instanceof FormData ? body : JSON.stringify(body),
     });
 
     const raw = await response.text();

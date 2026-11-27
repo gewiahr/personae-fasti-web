@@ -4,6 +4,7 @@ import SubmitButton from "../components/lib/SubmitButton";
 import { useAppDispatch, useAppSelector } from "../store";
 import { loginWeb, selectAuthorization, signup } from "../reducers/PlayerSlice";
 import { api } from "./api";
+import { errorMessage } from "./errorMessage";
 
 const LoginComponent = () => {
   const [login, setLogin] = useState<string>('');
@@ -39,18 +40,18 @@ const LoginComponent = () => {
   const handleSignUpButton = useCallback(() => {
     dispatch(signup({ username: login, password, email }))
       .unwrap()
-      .catch((e: any) => {
-        setPasswordError(e.message);
+      .catch((e: unknown) => {
+        setPasswordError(errorMessage(e));
       });
-  }, [login, password, email]);
+  }, [dispatch, login, password, email]);
 
   const handleLoginButton = useCallback(() => {
     dispatch(loginWeb({ username: login, password }))
       .unwrap()
-      .catch((e: any) => {
-        setPasswordError(e.message);
+      .catch((e: unknown) => {
+        setPasswordError(errorMessage(e));
       });
-  }, [login, password]);
+  }, [dispatch, login, password]);
 
   const handleContinueButton = useCallback(async () => {
     if (!login) {

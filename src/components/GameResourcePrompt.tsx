@@ -4,7 +4,7 @@ import { GameSwitchPage } from '@/pages/GameSwitchPage';
 import { changeCurrentGame, selectSelectedGameExt } from '@/reducers/CurrentGameSlice';
 import { selectAuthorization } from '@/reducers/PlayerSlice';
 import { useAppDispatch, useAppSelector } from '@/store';
-import { useApi } from '@/hooks/useApi';
+import { useApiGet } from '@/hooks/useApi';
 import LoadingLabel from '@lib/LoadingLabel';
 
 type ResourceGame = { gameExt: string; title: string };
@@ -31,7 +31,7 @@ export default function GameResourcePrompt({ type, ext, children }: {
   const navigate = useNavigate();
   const selectedGameExt = useAppSelector(selectSelectedGameExt);
   const query = new URLSearchParams({ type, ext }).toString();
-  const { data, loading } = useApi.get<ResourceGame>(`/player/resource-game?${query}`, auth);
+  const { data, loading } = useApiGet<ResourceGame>(`/player/resource-game?${query}`, auth);
 
   if (loading) return <LoadingLabel />;
   if (!data || data.gameExt === selectedGameExt) return <>{children}</>;

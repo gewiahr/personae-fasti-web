@@ -5,14 +5,15 @@ import dayjs from 'dayjs';
 import { ChangeGamePrompt } from '@/components/GameResourcePrompt';
 import { captureGameRequestScope, gamePath } from '@/utils/gameApi';
 import Icon from '@/components/icons/Icon';
-import { useNotifications } from '@/context/NotificationContext';
-import { useApi } from '@/hooks/useApi';
+import { useNotifications } from '@/context/useNotifications';
+import { useApiGet } from '@/hooks/useApi';
 import { changeCurrentGame, refreshCurrentGame, selectSelectedGameExt, updateGameSettings, startNewSession, removeLastSession, editSession, revokeInvite } from '@/reducers/CurrentGameSlice';
 import { loadPlayerGames, selectAuthorization, selectPlayerExt } from '@/reducers/PlayerSlice';
 import { useAppDispatch, useAppSelector } from '@/store';
 import type { GameFull, SessionEdit } from '@/types/game';
 import type { PlayerBrief } from '@/types/player';
 import { api } from '@/utils/api';
+import { errorMessage } from '@/utils/errorMessage';
 import ConfirmButton from '@lib/ConfirmButton';
 import FoldableCategory from '@lib/FoldableCategory';
 import { InputField } from '@lib/Inputs/InputField';
@@ -37,10 +38,11 @@ const GameEditor = ({ ext, keepLocation }: { ext?: string; keepLocation: boolean
 
   const { addNotification } = useNotifications();
 
-  const [game, setGame] = useState<GameFull>({title: ''} as GameFull);
+  const [gameDraft, setGameDraft] = useState<Partial<GameFull>>({});
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string>("");
-  const { data: pageData, refetch: refetchPageData, error: pageError, loading } = useApi.get<GameFull>(gamePath(ext ?? ''), auth, [], newGame);
+  const { data: pageData, refetch: refetchPageData, error: pageError, loading } = useApiGet<GameFull>(gamePath(ext ?? ''), auth, [], newGame);
+  const game = { title: '', ...pageData, ...gameDraft } as GameFull;
 
   const sessions = [...(game.sessions ?? [])].sort((first, second) => second.number - first.number);
   const [sessionEditItem, setSessionEditItem] = useState<SessionEdit | null>(null);
@@ -49,19 +51,13 @@ const GameEditor = ({ ext, keepLocation }: { ext?: string; keepLocation: boolean
   const sessionEditDateRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    if (pageData) {
-      setGame(pageData);
-    };
-  }, [pageData]);
-
-  useEffect(() => {
     if (!newGame && !sessionEditDateRef.current) sessionEditNameRef.current?.focus();
     if (newGame) sessionEditNameRef.current?.focus();
-  }, [sessionEditItem]);
+  }, [sessionEditItem, newGame]);
 
   const handleFieldChange = (value: string, field?: string) => {
     if (!field) return
-    setGame(prev => prev ? { ...prev, [field]: value } : { title: "" } as GameFull);
+    setGameDraft(prev => ({ ...prev, [field]: value }));
     setError("");
   };
 
@@ -123,9 +119,9 @@ const GameEditor = ({ ext, keepLocation }: { ext?: string; keepLocation: boolean
         if (!isCurrent()) return;
         addNotification('Началась новая сессия', 'success');
         refetchPageData();
-      }).catch((e: any) => {
+      }).catch((e: unknown) => {
         if (!isCurrent()) return;
-        addNotification(e.message, 'error');
+        addNotification(errorMessage(e), 'error');
       });
   };
 
@@ -137,9 +133,9 @@ const GameEditor = ({ ext, keepLocation }: { ext?: string; keepLocation: boolean
         if (!isCurrent()) return;
         addNotification('Последняя сессия удалена', 'info');
         refetchPageData();
-      }).catch((e: any) => {
+      }).catch((e: unknown) => {
         if (!isCurrent()) return;
-        addNotification(e.message, 'error');
+        addNotification(errorMessage(e), 'error');
       }); 
   };
 
@@ -158,12 +154,12 @@ const GameEditor = ({ ext, keepLocation }: { ext?: string; keepLocation: boolean
       return false;
     }
 
-    var sessionStartTimeString = "";
+    let sessionStartTimeString = "";
     // TODO: make prehistory sessions with meaningful time
     if (sessionEditItem.number > 0) {
       try {
         sessionStartTimeString = dayjs(sessionEditItem.startTime).utc().toISOString()
-      } catch (e: any) {
+      } catch {
         addNotification('Неверная дата', 'error');
         return false; 
       }
@@ -171,8 +167,8 @@ const GameEditor = ({ ext, keepLocation }: { ext?: string; keepLocation: boolean
 
     try {
       await dispatch(editSession({ auth, gameExt: game.ext, sessionUpdate: { ...sessionEditItem, startTime: sessionStartTimeString } })).unwrap()
-    } catch (e: any) {
-      if (isCurrent()) addNotification(e.message, 'error');
+    } catch (e: unknown) {
+      if (isCurrent()) addNotification(errorMessage(e), 'error');
       return false;
     }
 
@@ -191,8 +187,8 @@ const GameEditor = ({ ext, keepLocation }: { ext?: string; keepLocation: boolean
         addNotification('Приглашение отозвано', 'success');
         refetchPageData();
         return true
-      } catch (e: any) {
-        if (isCurrent()) addNotification(e.message, 'error');
+      } catch (e: unknown) {
+        if (isCurrent()) addNotification(errorMessage(e), 'error');
         return false
       }
     }
@@ -294,7 +290,7 @@ const GameEditor = ({ ext, keepLocation }: { ext?: string; keepLocation: boolean
                 label='Разрешить редактировать записи других игроков'
                 labelPosition='right'
                 setValue={game.settings.allowAllEditRecords}
-                entityEdit={{ handleFieldChange: (value) => setGame({ ...game, settings: { ...game.settings, allowAllEditRecords: value as boolean } }) }}
+                entityEdit={{ handleFieldChange: (value) => setGameDraft({ ...gameDraft, settings: { ...game.settings, allowAllEditRecords: value } }) }}
               />
             </>}
 
